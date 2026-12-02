@@ -1,0 +1,31 @@
+# Virtual environments
+.venv/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage & packaging artifacts
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Datasets & runtime artifacts
+data/raw/
+data/processed/
+artifacts/checkpoints/
+artifacts/eval_tmp/
+
+# Generated fixture PNGs (tests/fixtures/manifest.json stays tracked per ADR-002)
+tests/fixtures/images/
+tests/fixtures/masks/
+
+# Secrets & OS metadata
+.env
+.DS_Store
