@@ -19,7 +19,6 @@ _HARDWARE_CHOICES: tuple[str, ...] = (
     "colab_a100",
 )
 _PHASE_STUBS: dict[str, str] = {
-    "train": "P3",
     "export": "P4",
     "bench": "P4",
     "serve": "P5",
@@ -249,6 +248,76 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit the NegativeGateReport payload as formatted JSON.",
     )
 
+    train_parser = subparsers.add_parser(
+        "train",
+        help="Train the DINOv2 multi-scale anomaly adapter with 1-epoch CU pre-flight guard.",
+    )
+    train_parser.add_argument(
+        "--category",
+        type=str,
+        default="pcb_micro",
+        help="Target defect category to train on.",
+    )
+    train_parser.add_argument(
+        "--epochs",
+        type=int,
+        default=2,
+        help="Number of training epochs.",
+    )
+    train_parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=4,
+        help="Training batch size.",
+    )
+    train_parser.add_argument(
+        "--image-size",
+        type=int,
+        default=112,
+        help="Square input image size in pixels (must be divisible by 14).",
+    )
+    train_parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Deterministic RNG seed.",
+    )
+    train_parser.add_argument(
+        "--backbone-mode",
+        choices=("offline_tiny_vit", "dinov2_vits14"),
+        default="offline_tiny_vit",
+        help="Backbone variant ('offline_tiny_vit' for offline CI or 'dinov2_vits14').",
+    )
+    train_parser.add_argument(
+        "--device",
+        choices=_DEVICE_CHOICES,
+        default="cpu",
+        help="Target PyTorch execution device.",
+    )
+    train_parser.add_argument(
+        "--hardware",
+        choices=_HARDWARE_CHOICES,
+        default="local_rtx3080",
+        help="Hardware profile for compute-unit accounting.",
+    )
+    train_parser.add_argument(
+        "--checkpoint-dir",
+        type=Path,
+        default=Path("artifacts/checkpoints"),
+        help="Directory for adapter checkpoints and training summary JSON.",
+    )
+    train_parser.add_argument(
+        "--preflight-only",
+        action="store_true",
+        help="Stop after Epoch 1 CU pre-flight projection without writing a checkpoint.",
+    )
+    train_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit the TrainRunSummary payload as formatted JSON.",
+    )
+
     for cmd, phase in _PHASE_STUBS.items():
         subparsers.add_parser(cmd, help=f"[Phase {phase} stub] Not yet implemented.")
 
@@ -409,6 +478,41 @@ def _run_gate_negative(args: argparse.Namespace) -> int:
     return 0 if neg_report.passed else 1
 
 
+def _run_train(args: argparse.Namespace) -> int:
+    """Execute the ``train`` subcommand with lazy PyTorch imports."""
+    from defectops.train.runner import DINOv2TrainConfig, run_training
+
+    config = DINOv2TrainConfig(
+        category=args.category,
+        epochs=args.epochs,
+        batch_size=args.batch_size,
+        image_size=args.image_size,
+        seed=args.seed,
+        backbone_mode=args.backbone_mode,
+        device=args.device,
+        hardware=args.hardware,
+        checkpoint_dir=args.checkpoint_dir,
+        preflight_only=args.preflight_only,
+    )
+    summary = run_training(config)
+    if args.as_json:
+        print(summary.model_dump_json(indent=2))
+    else:
+        ckpt_info = (
+            f"checkpoint={summary.checkpoint_path} sha256={summary.checkpoint_sha256[:12]}"
+            if summary.checkpoint_path is not None and summary.checkpoint_sha256 is not None
+            else "preflight_only=True"
+        )
+        print(
+            f"train ok: category={summary.category} backbone={summary.backbone_mode} "
+            f"device={summary.device} epochs={summary.epochs_completed}/{summary.epochs_requested} "
+            f"loss={summary.initial_loss:.4f}->{summary.final_loss:.4f} "
+            f"est_cu={summary.estimated_full_run_cu:.4f} actual_cu={summary.actual_cu_spent:.4f} "
+            f"{ckpt_info}"
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the DefectOps CLI and return a process exit code."""
     parser = build_parser()
@@ -431,6 +535,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_eval(args)
     if args.command == "gate-negative":
         return _run_gate_negative(args)
+    if args.command == "train":
+        return _run_train(args)
 
     phase = _PHASE_STUBS[args.command]
     todo(phase, args.command)

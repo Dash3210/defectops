@@ -198,9 +198,9 @@ def test_cli_ood_grid_renders_png(
         assert img.height > 64 * 6
 
 
-def test_cli_train_stub_exits_2() -> None:
+def test_cli_export_stub_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
-        main(["train"])
+        main(["export"])
     assert exc_info.value.code == 2
 
 

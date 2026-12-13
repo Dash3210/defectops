@@ -293,3 +293,81 @@ Pre-register two immutable `GateThresholds` profiles in `defectops.eval.run` alo
 - `defectops eval` and `defectops gate-negative` return non-zero exit status (`1`) whenever a gate check or negative control fails, making quality enforcement actionable in CI.
 - Held-out `test` splits remain untouched during threshold calibration and offline CI validation on `val`.
 - Future Phase P3 Teacher and Phase P4 Student models are judged against pre-registered numeric promotion bars rather than ad-hoc post-hoc thresholds.
+
+---
+
+## ADR-012: DINOv2 Backbone Variant (`models/dinov2_head.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.9835`, `P(A)=0.9918` vs `P(B)=0.0082`).
+
+### Context
+
+Phase P3 requires a stronger visual representation than the Phase P2 ResNet-18 PatchCore baseline while staying well within the hard `<= 250` CU Colab training budget, supporting dense spatial localization of small industrial surface defects, and remaining 100% testable in offline CI without downloading external model weights.
+
+### Decision
+
+Adopt a frozen `DINOv2 ViT-S/14` backbone (`dinov2_vits14`, ~21M parameters, 384-dim patch tokens, patch size 14) paired with a trainable multi-scale FPN anomaly adapter head (`MultiScaleAnomalyAdapter` inside `DINOv2AnomalyNet` / `DINOv2DefectPredictor`), plus a deterministic `offline_tiny_vit` backend matching DINOv2's `get_intermediate_layers(x, n=2, reshape=True)` contract:
+
+- Keep backbone parameters frozen (`requires_grad=False`) and locked in `eval()` mode even when `DINOv2AnomalyNet.train(True)` is called.
+- Fuse the last two intermediate patch-token feature maps through 1x1 projections, a residual 3x3 refinement block, a progressive upsampling mask decoder `(B, 1, H, W)`, and a max/top-k/avg pooled image-level anomaly head `(B, 1)`.
+- Save and load checkpoints with adapter weights and config JSON only (`save_checkpoint` / `load_checkpoint`) via atomic writes and `torch.load(..., weights_only=True)`.
+- Keep `import defectops.models` strictly torch-free by lazy-loading all DINOv2 symbols via `__getattr__`.
+
+### Consequences
+
+- Training updates only the compact adapter head, reducing GPU memory footprint and Colab CU consumption while preserving pretrained self-supervised patch semantics.
+- Offline CI runs execute full end-to-end forward, backward, checkpoint, and CLI tests deterministically via `offline_tiny_vit` with zero network access.
+- Checkpoints stay small, auditable via SHA-256, and safe to load without arbitrary pickle execution.
+
+---
+
+## ADR-013: High-Resolution Overlapping Tiling (`SAHI`, `models/tiling.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.9874`, `P(A)=0.9937` vs `P(B)=0.0063`).
+
+### Context
+
+Downscaling high-resolution industrial inspection frames directly to a single `224x224` network input attenuates or erases `3x3`-pixel microscopic PCB defects — the exact failure mode documented against the Phase P2 baseline in ADR-009. Meanwhile, tiling logic must also run in future lightweight ONNX/CPU serving environments without importing PyTorch.
+
+### Decision
+
+Implement SAHI-style overlapping sliding-window tiling and feather stitching in pure NumPy + Pydantic (`defectops.models.tiling`):
+
+- Compute deterministic row-major `TileBox` grids (`compute_tile_grid`, `slice_image_tiles`) with configurable `tile_size` (default `224`), default `25%` overlap (`overlap_ratio=0.25`), and flush boundary clamping so every image pixel is covered without out-of-bounds padding artifacts.
+- Blend overlapping tile anomaly maps (`stitch_tile_maps`) using a raised-cosine interior feather mask (`make_feather_weight`, clamped to `[1e-3, 1.0]`) that tapers smoothly across interior overlap margins while preserving weight `1.0` on outer image borders so edge defects are never attenuated.
+- Wrap any `DefectPredictor` in `TiledDefectPredictor` (`TilingConfig`) with optional full-image global context fusion supporting `"max"` (default) and `"weighted"` (`global_weight`) modes.
+- Export all tiling primitives eagerly from `defectops.models` with zero PyTorch dependency.
+
+### Consequences
+
+- Microscopic surface defects retain native pixel resolution inside overlapping tiles while global-plus-tiled fusion preserves macro-defect context.
+- Interior tile seam artifacts are suppressed without losing sensitivity along outer frame boundaries.
+- Tiling and stitching reuse the exact same pure-NumPy implementation across PyTorch evaluation and future ONNX Runtime serving.
+
+---
+
+## ADR-014: P3 Training Objective & 1-Epoch CU Pre-Flight Guard (`train/runner.py`, `notebooks/colab_train_dinov2.ipynb`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.7611`, `P(A)=0.8806` vs `P(B)=0.1194`).
+
+### Context
+
+Industrial anomaly datasets provide normal-only `train` splits (ADR-007), while pixel-level defect regions occupy a tiny fraction of each image. Training a pixel decoder with naive unweighted BCE collapses toward all-background predictions, and running unguarded multi-epoch Colab GPU loops risks breaching the `<= 250` CU Phase P3 cap (ADR-003).
+
+### Decision
+
+Implement the Phase P3 training runner in `defectops.train.runner` and expose it through `defectops train` and the thin Colab notebook `notebooks/colab_train_dinov2.ipynb`:
+
+- Train strictly on normal-only training images paired with deterministic per-epoch online synthetic defect augmentations (`synthesize_training_anomaly`: bright/dark microscopic patches, hairline line strokes, and shifted local cut-paste patches) seeded via isolated `PCG64` RNGs.
+- Optimize the composite `compute_anomaly_loss` objective combining Focal pixel BCE (`focal_gamma=2.0`), soft Dice loss, hard-negative top-k background pixel mining (`hard_negative_ratio=0.15`), and image-level BCE.
+- Enforce a mandatory Epoch-1 CU pre-flight check via `estimate_from_smoke(..., phase_cap_cu=config.budget.p3_cap_cu, enforce=True)` before Epoch 2 begins, raising `BudgetExceededError` if projected full-run CU exceeds the `<= 250` CU Phase P3 cap (or stopping cleanly after Epoch 1 when `--preflight-only` is set).
+- Persist adapter checkpoints (`weights_only=True`-safe) and `TrainRunSummary` JSON telemetry atomically via temp-file + `os.replace`, while keeping `import defectops.train` strictly torch-free via lazy `__getattr__` exports.
+
+### Consequences
+
+- Training preserves strict train-only-normal split hygiene with zero test or validation leakage.
+- Hard-negative background mining and Focal + Dice terms keep pixel localization sharp on tiny defects without inflating false alarms on normal backgrounds.
+- Cloud GPU training fails closed after a single measured epoch if projected CU exceeds the `<= 250` CU Phase P3 cap.

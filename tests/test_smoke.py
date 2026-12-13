@@ -133,7 +133,7 @@ def test_cli_integration(
     _ = capsys.readouterr()
 
     with pytest.raises(SystemExit) as exc_info:
-        main(["train"])
+        main(["export"])
     assert exc_info.value.code == 2
 
 
