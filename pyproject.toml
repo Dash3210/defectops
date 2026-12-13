@@ -46,7 +46,7 @@ defectops = "defectops.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-defectops = ["py.typed"]
+defectops = ["py.typed", "data/manifest.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

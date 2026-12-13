@@ -2,14 +2,14 @@
 
 Industrial surface-defect anomaly detection and MLOps pipeline.
 
-DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phase P0**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, and a minimal PyTorch smoke-training check.
+DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P1**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), and a deterministic factory OOD corruption suite with contact-sheet rendering (`ood-grid`).
 
 ## Phase Status
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | **P0** | Repository scaffold, procedural fixtures & manifest verification, config/budget schemas, 1-epoch PyTorch smoke check | Complete |
-| **P1** | Dataset ingestion (`fetch`) and deterministic dataset splitting (`split`) | Planned |
+| **P1** | Verified dataset ingestion (`fetch`), zero-leakage dataset splitting (`split`), and deterministic OOD corruption suite (`ood-grid`) | Complete |
 | **P2** | Evaluation suite (`eval`) and negative-gate verification (`gate-negative`) | Planned |
 | **P3** | Full model training pipeline (`train`) under `<= 250` CU cap | Planned |
 | **P4** | ONNX export (`export`) and inference benchmarking (`bench`) under `<= 100` CU cap | Planned |
@@ -56,10 +56,12 @@ make install-cuda TORCH_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu121
 > - On Linux/macOS, it defaults to `PYTHON=python3` and `PY=.venv/bin/python`.
 > - Override either interpreter on any platform if needed, e.g. `make install PYTHON=C:/Path/To/python.exe`.
 
-### 2. Run the P0 Smoke Check and Quality Gate
+### 2. Run the Smoke Check, P1 Data Utilities, and Quality Gate
 
 ```bash
 make smoke
+make split
+make ood-grid
 make check
 ```
 
@@ -73,32 +75,36 @@ make check
 | `make install` | Create `.venv` (if missing) and install `defectops[dev,train]` |
 | `make install-cuda` | Create `.venv`, install CUDA `torch`/`torchvision`, and install `defectops[dev,train]` |
 | `make smoke` | Run 1-epoch PyTorch smoke training and emit JSON result |
+| `make fetch` | Download and SHA-256-verify datasets from the manifest (fails closed when `sha256` is unpinned) |
+| `make split` | Build deterministic zero-leakage fixture splits and emit `SplitManifest` JSON |
+| `make ood-grid` | Render deterministic OOD corruption contact-sheet PNG (`artifacts/eval_tmp/ood_grid.png`) |
 | `make test` | Run `pytest` with terminal coverage report (`>= 85%` required) |
 | `make lint` | Run `ruff check src tests` |
 | `make typecheck` | Run `mypy` across `src/` and `tests/` |
 | `make fixture-integrity` | Verify `tests/fixtures/manifest.json` integrity |
 | `make check` | Run `lint`, `typecheck`, `test`, and `fixture-integrity` |
 | `make clean` | Remove cache, build, and coverage artifacts (preserves `.venv`) |
-| `make fetch`, `make eval`, `make gate-negative`, `make bench`, `make serve`, `make docker` | Phase-gated stubs (exit code `2` with target phase message) |
+| `make eval`, `make gate-negative`, `make bench`, `make serve`, `make docker` | Phase-gated stubs (exit code `2` with target phase message) |
 
 ## CLI Reference
 
 Run via `.venv/Scripts/python.exe -m defectops` (Windows), `.venv/bin/python -m defectops` (Linux/macOS), or the installed `defectops` console script.
 
-### Implemented in P0
+### Implemented in P0–P1
 
 | Command | Description |
 |---------|-------------|
 | `defectops version` | Print the installed `defectops` version |
 | `defectops smoke [OPTIONS]` | Run the synthetic PyTorch smoke training loop (`--epochs`, `--batch-size`, `--image-size`, `--seed`, `--device`, `--hardware`, `--json`) |
 | `defectops fixtures [OPTIONS]` | Generate procedural fixtures (`--output-dir`, `--seed`, `--image-size`) or verify a manifest (`--verify`, `--manifest`) |
+| `defectops fetch [OPTIONS]` | Download, verify SHA-256 checksums, and optionally extract datasets (`--manifest`, `--raw-dir`, `--dataset`, `--force`, `--extract`, `--allow-unpinned`, `--json`) |
+| `defectops split [OPTIONS]` | Build deterministic zero-leakage `train/cal/val/test` splits (`--source`, `--seed`, `--image-size`, `--output`, `--json`) |
+| `defectops ood-grid [OPTIONS]` | Render a labeled OOD corruption contact-sheet PNG across `S1`/`S2` (`--output`, `--seed`, `--image-size`) |
 
 ### Phase-Gated Stubs
 
 The following subcommands exit with code `2` and print their target roadmap phase until implemented:
 
-- `defectops fetch` (P1)
-- `defectops split` (P1)
 - `defectops eval` (P2)
 - `defectops gate-negative` (P2)
 - `defectops train` (P3)
@@ -108,4 +114,4 @@ The following subcommands exit with code `2` and print their target roadmap phas
 
 ## Architecture Decisions
 
-Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, and cross-platform Make conventions — are documented in [docs/decisions.md](docs/decisions.md).
+Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, cross-platform Make conventions, fail-closed dataset ingestion, zero-leakage splitting, and deterministic OOD corruptions — are documented in [docs/decisions.md](docs/decisions.md).

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "datasets": [
+    {
+      "dataset": "mvtec_ad",
+      "url": "https://www.mydrive.ch/shares/38536/3830184030e49fe74747669442f0f282/download/420938113-1629952094/mvtec_anomaly_detection.tar.xz",
+      "filename": "mvtec_anomaly_detection.tar.xz",
+      "sha256": null,
+      "categories": [
+        "metal_nut",
+        "capsule",
+        "cable",
+        "tile"
+      ],
+      "license": "CC BY-NC-SA 4.0",
+      "homepage": "https://www.mvtec.com/company/research/datasets/mvtec-ad",
+      "notes": "Non-commercial research/benchmarking only; archive SHA-256 pinned on first verified fetch."
+    },
+    {
+      "dataset": "visa",
+      "url": "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar",
+      "filename": "VisA_20220922.tar",
+      "sha256": null,
+      "categories": [
+        "pcb1",
+        "pcb2"
+      ],
+      "license": "CC BY 4.0",
+      "homepage": "https://github.com/amazon-science/spot-diff",
+      "notes": "AWS Open Data Registry; archive SHA-256 pinned on first verified fetch."
+    }
+  ]
+}
