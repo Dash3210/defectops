@@ -19,8 +19,6 @@ _HARDWARE_CHOICES: tuple[str, ...] = (
     "colab_a100",
 )
 _PHASE_STUBS: dict[str, str] = {
-    "eval": "P2",
-    "gate-negative": "P2",
     "train": "P3",
     "export": "P4",
     "bench": "P4",
@@ -192,6 +190,65 @@ def build_parser() -> argparse.ArgumentParser:
         help="Square tile size in pixels for each contact-sheet cell.",
     )
 
+    eval_parser = subparsers.add_parser(
+        "eval",
+        help="Run zero-leakage PatchCore evaluation across Clean and OOD regimes.",
+    )
+    eval_parser.add_argument(
+        "--split",
+        choices=("val", "test"),
+        default="val",
+        help="Evaluation split ('val' or 'test').",
+    )
+    eval_parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
+    eval_parser.add_argument(
+        "--image-size",
+        type=int,
+        default=256,
+        help="Square evaluation image size in pixels.",
+    )
+    eval_parser.add_argument(
+        "--pretrained",
+        action="store_true",
+        help="Use pretrained ImageNet ResNet-18 weights instead of offline deterministic weights.",
+    )
+    eval_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit the EvalReport payload as formatted JSON.",
+    )
+    eval_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional destination path to write the EvalReport JSON artifact.",
+    )
+
+    gate_neg_parser = subparsers.add_parser(
+        "gate-negative",
+        help="Run mutation-precondition negative controls to verify gate rejection.",
+    )
+    gate_neg_parser.add_argument(
+        "--split",
+        choices=("val", "test"),
+        default="val",
+        help="Evaluation split ('val' or 'test').",
+    )
+    gate_neg_parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
+    gate_neg_parser.add_argument(
+        "--image-size",
+        type=int,
+        default=256,
+        help="Square evaluation image size in pixels.",
+    )
+    gate_neg_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit the NegativeGateReport payload as formatted JSON.",
+    )
+
     for cmd, phase in _PHASE_STUBS.items():
         subparsers.add_parser(cmd, help=f"[Phase {phase} stub] Not yet implemented.")
 
@@ -306,6 +363,52 @@ def _run_ood_grid(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_eval(args: argparse.Namespace) -> int:
+    """Execute the ``eval`` subcommand."""
+    from defectops.eval.run import format_eval_markdown, run_fixture_eval
+
+    report = run_fixture_eval(
+        split=args.split,
+        seed=args.seed,
+        image_size=args.image_size,
+        pretrained=args.pretrained,
+    )
+    report_json = report.model_dump_json(indent=2)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(report_json + "\n", encoding="utf-8")
+
+    if args.as_json:
+        print(report_json)
+    else:
+        print(format_eval_markdown(report))
+    return 0 if report.gate.passed else 1
+
+
+def _run_gate_negative(args: argparse.Namespace) -> int:
+    """Execute the ``gate-negative`` subcommand."""
+    from defectops.eval.run import run_negative_gate_controls
+
+    neg_report = run_negative_gate_controls(
+        split=args.split,
+        seed=args.seed,
+        image_size=args.image_size,
+    )
+    if args.as_json:
+        print(neg_report.model_dump_json(indent=2))
+    else:
+        verdict = "PASSED" if neg_report.passed else "FAILED"
+        print(f"gate-negative verdict: {verdict}")
+        for ctrl in neg_report.controls:
+            failed_str = ",".join(ctrl.failed_checks) if ctrl.failed_checks else "none"
+            print(
+                f"  - {ctrl.name}: precondition_passed={ctrl.precondition_passed} "
+                f"gate_rejected={ctrl.gate_rejected} passed={ctrl.passed} "
+                f"failed_checks=[{failed_str}] ({ctrl.precondition_detail})"
+            )
+    return 0 if neg_report.passed else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the DefectOps CLI and return a process exit code."""
     parser = build_parser()
@@ -324,6 +427,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_split(args)
     if args.command == "ood-grid":
         return _run_ood_grid(args)
+    if args.command == "eval":
+        return _run_eval(args)
+    if args.command == "gate-negative":
+        return _run_gate_negative(args)
 
     phase = _PHASE_STUBS[args.command]
     todo(phase, args.command)

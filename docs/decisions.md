@@ -206,3 +206,90 @@ Implement `defectops.data.ood` with six factory corruptions (`gaussian_blur`, `l
 - OOD robustness benchmarks are bit-exact for fixed `(seed, sample_id)` and independent of execution order.
 - Defective evaluation samples never silently degrade into empty ground-truth masks under rotation.
 - Engineers can visually inspect all 6 corruptions across `S1`/`S2` with a single command (`make ood-grid`) without requiring PyTorch.
+
+---
+
+## ADR-009: ResNet-18 PatchCore Baseline (`models/baseline.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.5497`, `P(A)=0.7748` vs `P(B)=0.2252`); `clm_verify` confirmed baseline integrity (`VERIFIED`, `probability_true=0.9079`, `confidence=0.8158`).
+
+### Context
+
+Phase P2 requires a fast, deterministic, normal-only anomaly detection baseline that produces both image-level anomaly scores and dense pixel-level anomaly maps without gradient training. At the same time, the baseline must act as an honest reference ruler so that architectural improvements in Phase P3 (such as SAHI high-resolution tiling for microscopic PCB defects) are measured against a realistic non-tiled baseline rather than an artificially tuned heuristic.
+
+### Decision
+
+Implement `ResNet18PatchCore` in `defectops.models.baseline` using multi-scale spatial features extracted from ResNet-18 `layer2` and `layer3`:
+
+- Align `layer3` features to `layer2` spatial resolution via bilinear interpolation, concatenate along channels, apply local neighborhood smoothing with `avg_pool2d(kernel_size=3, stride=1, padding=1)`, and L2-normalize patch descriptors.
+- Subsample the normal training patch memory bank via deterministic greedy k-center coreset selection (`10%` retention ratio).
+- Score test patches using `k=3` nearest-neighbor Euclidean distance against the coreset memory bank, upsample the resulting patch-distance grid to `(H, W)` for the dense anomaly map, and aggregate the image anomaly score from the top-k spatial map activations.
+- Keep the baseline un-hacked (`clm_verify`: `VERIFIED`, `probability_true=0.9079`, `confidence=0.8158`) even where stride-8/16 downsampling loses `3x3` microscopic `pcb_micro` defects, preserving the exact failure mode Phase P3 `SAHI` tiling is designed to solve.
+
+### Consequences
+
+- Baseline fitting and inference run deterministically on CPU or CUDA with zero fine-tuning loops and lazy PyTorch imports (`import defectops.models` stays torch-free).
+- `pcb_micro` microscopic-defect sensitivity remains an honest, un-gamed benchmark floor for measuring Phase P3 `SAHI` gains.
+
+---
+
+## ADR-010: Validation-Only Isotonic PAVA Calibration & `<=5% FPR` Thresholds (`eval/calibrate.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option B (`confidence=0.9536`, `P(B)=0.9768` vs `P(A)=0.0232`).
+
+### Context
+
+Raw PatchCore nearest-neighbor distances are unbounded, scale-dependent across categories, and not directly interpretable as defect probabilities. Fitting calibration curves or operating thresholds on `train` (normal-only) or `test` (held-out evaluation) introduces severe data leakage and invalidates Expected Calibration Error (ECE) and operating-point recall claims.
+
+### Decision
+
+Implement `IsotonicCalibrator` and `fit_calibrator` in `defectops.eval.calibrate` using a pure-NumPy weighted Pool Adjacent Violators Algorithm (PAVA) for monotone isotonic regression:
+
+- Strictly restrict calibration inputs to `cal` and `val` splits; raise `CalibrationLeakageError` immediately if any record comes from `train`, `test`, or any unrecognized split.
+- Map raw anomaly scores monotonically into calibrated probabilities in `[0, 1]` using piecewise-constant/interpolated PAVA steps without adding external ML dependencies (such as `scikit-learn`) to core installs.
+- Select the operating threshold strictly on `cal`/`val` normal samples to enforce `FPR <= 0.05` (`Recall@5%FPR` operating point).
+
+### Consequences
+
+- Core calibration remains pure-NumPy, fast, deterministic, and completely torch-free.
+- Leakage of `train` or `test` records into calibration fails closed with `CalibrationLeakageError`.
+- Calibrated probabilities support direct ECE measurement and predictable false-alarm budgets (`<= 5%` FPR) on held-out evaluation splits.
+
+---
+
+## ADR-011: Pre-Registered External Evaluation Gates (`eval/run.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option B (`confidence=0.8385`, `P(B)=0.9193` vs `P(A)=0.0807`) for `PRODUCTION_BENCHMARK_THRESHOLDS`; `clm_verify` grounded `OFFLINE_CI_BASELINE_THRESHOLDS` (`VERIFIED`, `probability_true=0.5765`).
+
+### Context
+
+Without pre-registered numeric acceptance gates and negative controls, model quality regressions, silent heatmap degradation, or uncalibrated probability outputs can slip through CI undetected. Furthermore, offline CI runs execute `pretrained=False` random-weight ResNet-18 backbones on small procedural fixtures without downloading external weights, requiring an explicit distinction between offline CI regression gates and full production benchmark gates.
+
+### Decision
+
+Pre-register two immutable `GateThresholds` profiles in `defectops.eval.run` alongside three mutation-precondition negative controls (`run_negative_gate_controls` / `defectops gate-negative`):
+
+1. **`PRODUCTION_BENCHMARK_THRESHOLDS`** (pretrained / real benchmark targets, `clm_decide` Option B):
+   - Clean Image AUROC `>= 0.90`
+   - Clean Pixel AUPRO `>= 0.75`
+   - Clean `Recall@5%FPR` `>= 0.75`
+   - Clean ECE `<= 0.20`
+   - S1 OOD Image AUROC `>= 0.80` (`ood_s1_compound` gate regime)
+   - Phase P3 Teacher promotion margins over the P2 baseline: `+0.02` Clean Image AUROC, `+0.03` Pixel AUPRO, and `+0.05` PCB `Recall@5%FPR`.
+   - Phase P4 Student INT8 Pareto targets: `>= 97%` FP32 metric retention, `>= 2.5x` inference speedup, and `<= 0.03` micro-defect recall drop.
+2. **`OFFLINE_CI_BASELINE_THRESHOLDS`** (strictly grounded on `val` for offline `pretrained=False` random-weight CI checks before touching held-out `test`, `clm_verify` `VERIFIED`, `probability_true=0.5765`):
+   - Clean Image AUROC `>= 0.75`
+   - Clean Pixel AUPRO `>= 0.55`
+   - Clean `Recall@5%FPR` `>= 0.60`
+   - Clean ECE `<= 0.25`
+   - S1 OOD Image AUROC `>= 0.52`
+3. **Negative Gate Controls (`inverted_scores`, `zeroed_heatmaps`, `overconfident_uncalibrated`):** verify both that each sabotage mutation materially degrades the targeted metric (`precondition_passed`) and that `evaluate_gate` rejects the degraded run on the corresponding check (`gate_rejected`).
+
+### Consequences
+
+- `defectops eval` and `defectops gate-negative` return non-zero exit status (`1`) whenever a gate check or negative control fails, making quality enforcement actionable in CI.
+- Held-out `test` splits remain untouched during threshold calibration and offline CI validation on `val`.
+- Future Phase P3 Teacher and Phase P4 Student models are judged against pre-registered numeric promotion bars rather than ad-hoc post-hoc thresholds.
