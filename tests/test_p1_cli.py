@@ -32,9 +32,35 @@ def _create_tar_gz(archive_path: Path, members: dict[str, bytes]) -> str:
     return file_sha256(archive_path)
 
 
-def test_cli_fetch_default_manifest_fails_closed(tmp_path: Path) -> None:
+def test_cli_fetch_unpinned_manifest_fails_closed(tmp_path: Path) -> None:
+    manifest_path = tmp_path / "unpinned_manifest.json"
+    manifest_payload = {
+        "schema_version": "1.0",
+        "datasets": [
+            {
+                "dataset": "unpinned_ds",
+                "url": "https://example.invalid/unpinned_ds.tar.gz",
+                "filename": "unpinned_ds.tar.gz",
+                "sha256": None,
+                "categories": ["pcb1"],
+                "license": "CC BY 4.0",
+                "homepage": "https://example.invalid",
+                "notes": "Offline unpinned manifest for fail-closed CLI test",
+            }
+        ],
+    }
+    manifest_path.write_text(json.dumps(manifest_payload), encoding="utf-8")
+
     with pytest.raises(ChecksumNotPinnedError):
-        main(["fetch", "--raw-dir", str(tmp_path / "raw")])
+        main(
+            [
+                "fetch",
+                "--manifest",
+                str(manifest_path),
+                "--raw-dir",
+                str(tmp_path / "raw"),
+            ]
+        )
 
 
 def test_cli_fetch_local_mock_manifest_json_and_human(

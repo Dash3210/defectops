@@ -171,19 +171,22 @@ class TestDefaultManifest:
 
         mvtec = by_name["mvtec_ad"]
         assert mvtec.filename == "mvtec_anomaly_detection.tar.xz"
-        assert mvtec.sha256 is None
+        assert mvtec.sha256 == "cf4313b13603bec67abb49ca959488f7eedce2a9f7795ec54446c649ac98cd3d"
         assert mvtec.categories == ("metal_nut", "capsule", "cable", "tile")
         assert mvtec.license == "CC BY-NC-SA 4.0"
         assert mvtec.homepage == "https://www.mvtec.com/company/research/datasets/mvtec-ad"
-        assert mvtec.url.startswith("https://")
+        assert mvtec.url == (
+            "https://huggingface.co/datasets/micguida1/mvtech_anomaly_detection/"
+            "resolve/main/mvtec_anomaly_detection.tar.xz"
+        )
 
         visa = by_name["visa"]
         assert visa.filename == "VisA_20220922.tar"
-        assert visa.sha256 is None
+        assert visa.sha256 == "2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362"
         assert visa.categories == ("pcb1", "pcb2")
         assert visa.license == "CC BY 4.0"
         assert visa.homepage == "https://github.com/amazon-science/spot-diff"
-        assert visa.url.startswith("https://")
+        assert visa.url == "https://amazon-visual-anomaly.s3.us-west-2.amazonaws.com/VisA_20220922.tar"
 
 
 class TestManifestValidation:

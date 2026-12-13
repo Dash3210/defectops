@@ -134,9 +134,22 @@ Enforce a fail-closed integrity and transport policy in `defectops.data.fetch`:
 
 ### Consequences
 
-- Running `defectops fetch` against the default unpinned manifest fails safely with `ChecksumNotPinnedError` until hashes are verified and pinned.
+- Running `defectops fetch` against any unpinned manifest entry fails safely with `ChecksumNotPinnedError` unless `--allow-unpinned` is passed explicitly.
 - Malicious or corrupted archives cannot overwrite local files or escape `<raw-dir>/<dataset>`.
 - License metadata (`CC BY-NC-SA 4.0` vs `CC BY 4.0`) is explicit and machine-readable in the manifest.
+
+### Amendment: Verified Upstream SHA-256 Pinning
+
+During live upstream download verification into gitignored `data/raw/`, the legacy `mydrive.ch` URL for MVTec AD returned `HTTP 404`. The `mvtec_ad` manifest entry was switched to the HuggingFace CDN LFS mirror (`https://huggingface.co/datasets/micguida1/mvtech_anomaly_detection/resolve/main/mvtec_anomaly_detection.tar.xz`), whose Git LFS `oid` matches the computed archive SHA-256 bit-for-bit.
+
+Both upstream archives were downloaded, verified, and pinned in `src/defectops/data/manifest.json`:
+
+| Dataset | Filename | Verified Bytes | Pinned SHA-256 |
+|---------|----------|----------------|----------------|
+| `mvtec_ad` | `mvtec_anomaly_detection.tar.xz` | `5264982680` | `cf4313b13603bec67abb49ca959488f7eedce2a9f7795ec54446c649ac98cd3d` |
+| `visa` | `VisA_20220922.tar` | `1929840640` | `2eb8690c803ab37de0324772964100169ec8ba1fa3f7e94291c9ca673f40f362` |
+
+`defectops fetch` / `make fetch` now downloads and verifies both benchmark archives by default and skips re-downloading existing archives idempotently once their on-disk SHA-256 matches the pinned digest, while the fail-closed `ChecksumNotPinnedError` guard remains active for any unpinned custom manifest entries.
 
 ---
 

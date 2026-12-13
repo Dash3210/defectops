@@ -75,7 +75,7 @@ make check
 | `make install` | Create `.venv` (if missing) and install `defectops[dev,train]` |
 | `make install-cuda` | Create `.venv`, install CUDA `torch`/`torchvision`, and install `defectops[dev,train]` |
 | `make smoke` | Run 1-epoch PyTorch smoke training and emit JSON result |
-| `make fetch` | Download and SHA-256-verify datasets from the manifest (fails closed when `sha256` is unpinned) |
+| `make fetch` | Download and SHA-256-verify MVTec AD and VisA archives using pinned checksums in `src/defectops/data/manifest.json` (verifies existing archives idempotently; fails closed on unpinned custom entries) |
 | `make split` | Build deterministic zero-leakage fixture splits and emit `SplitManifest` JSON |
 | `make ood-grid` | Render deterministic OOD corruption contact-sheet PNG (`artifacts/eval_tmp/ood_grid.png`) |
 | `make test` | Run `pytest` with terminal coverage report (`>= 85%` required) |
