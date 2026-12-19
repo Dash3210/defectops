@@ -19,10 +19,9 @@ _HARDWARE_CHOICES: tuple[str, ...] = (
     "colab_a100",
 )
 _PHASE_STUBS: dict[str, str] = {
-    "export": "P4",
-    "bench": "P4",
     "serve": "P5",
 }
+_CAL_SPLIT_SCHEDULE: tuple[tuple[int, int], ...] = ((0, 0), (1, 0), (2, 1), (3, 1))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -318,6 +317,83 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit the TrainRunSummary payload as formatted JSON.",
     )
 
+    export_parser = subparsers.add_parser(
+        "export",
+        help="Export StudentDefectNet to parity-verified ONNX FP32 and FP16/INT8 artifacts.",
+    )
+    export_parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("artifacts/eval_tmp/onnx"),
+        help="Destination directory for exported ONNX artifacts.",
+    )
+    export_parser.add_argument(
+        "--image-size",
+        type=int,
+        default=112,
+        help="Square input image size in pixels (divisible by 8).",
+    )
+    export_parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
+    export_parser.add_argument(
+        "--base-channels",
+        type=int,
+        default=16,
+        help="Base channel width for freshly instantiated StudentDefectNet.",
+    )
+    export_parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=None,
+        help="Optional student checkpoint (.pt) to export instead of a fresh model.",
+    )
+    export_parser.add_argument(
+        "--skip-quantize",
+        action="store_true",
+        help="Export only FP32 ONNX without FP16 conversion or static QDQ INT8 PTQ.",
+    )
+    export_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit exported artifact metadata as formatted JSON.",
+    )
+
+    bench_parser = subparsers.add_parser(
+        "bench",
+        help="Run hardware-tagged ONNX FP32/FP16/INT8 Pareto latency and RSS benchmark.",
+    )
+    bench_parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("artifacts/eval_tmp/bench"),
+        help="Directory for temporary exported ONNX benchmark artifacts.",
+    )
+    bench_parser.add_argument(
+        "--warmup",
+        type=int,
+        default=10,
+        help="Number of unmeasured warmup runs per variant.",
+    )
+    bench_parser.add_argument(
+        "--runs",
+        type=int,
+        default=100,
+        help="Number of timed inference runs per variant.",
+    )
+    bench_parser.add_argument(
+        "--image-size",
+        type=int,
+        default=112,
+        help="Square input image size in pixels (divisible by 8).",
+    )
+    bench_parser.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
+    bench_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit the ParetoBenchmarkReport payload as formatted JSON.",
+    )
+
     for cmd, phase in _PHASE_STUBS.items():
         subparsers.add_parser(cmd, help=f"[Phase {phase} stub] Not yet implemented.")
 
@@ -513,6 +589,128 @@ def _run_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_export(args: argparse.Namespace) -> int:
+    """Execute the ``export`` subcommand with lazy PyTorch/ONNX imports."""
+    from defectops.data.fixtures import CATEGORIES, generate_sample_arrays
+    from defectops.export import (
+        QuantizationCalSample,
+        convert_onnx_to_fp16,
+        export_model_to_onnx,
+        quantize_onnx_int8_static,
+    )
+    from defectops.models.distill import (
+        StudentConfig,
+        StudentDefectNet,
+        StudentDefectPredictor,
+    )
+
+    if args.checkpoint is not None:
+        student_net = StudentDefectPredictor.load_checkpoint(args.checkpoint, device="cpu").net
+    else:
+        student_cfg = StudentConfig(
+            image_size=args.image_size,
+            base_channels=args.base_channels,
+            seed=args.seed,
+        )
+        student_net = StudentDefectNet(student_cfg)
+    student_net.eval()
+
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    fp32_path = out_dir / "student_fp32.onnx"
+    fp32_result = export_model_to_onnx(
+        student_net,
+        fp32_path,
+        image_size=args.image_size,
+        opset_version=17,
+        verify_parity=True,
+        seed=args.seed,
+    )
+
+    payload: dict[str, object] = {"fp32": fp32_result.model_dump(mode="json")}
+    fp16_result = None
+    int8_result = None
+    if not args.skip_quantize:
+        fp16_path = out_dir / "student_fp16.onnx"
+        int8_path = out_dir / "student_int8.onnx"
+        fp16_result = convert_onnx_to_fp16(fp32_path, fp16_path)
+
+        cal_samples: list[QuantizationCalSample] = []
+        for category in CATEGORIES:
+            for idx, label in _CAL_SPLIT_SCHEDULE:
+                rgb, _, _ = generate_sample_arrays(
+                    category=category,
+                    split="cal",
+                    index=idx,
+                    label=label,
+                    seed=args.seed,
+                    image_size=args.image_size,
+                )
+                cal_samples.append(
+                    QuantizationCalSample(
+                        sample_id=f"{category}_cal_{idx:02d}",
+                        split="cal",
+                        image=rgb,
+                    )
+                )
+
+        int8_result = quantize_onnx_int8_static(
+            fp32_path,
+            int8_path,
+            cal_samples,
+            image_size=args.image_size,
+        )
+        payload["fp16"] = fp16_result.model_dump(mode="json")
+        payload["int8"] = int8_result.model_dump(mode="json")
+
+    if args.as_json:
+        print(json.dumps(payload, indent=2))
+    else:
+        parts = [
+            f"fp32={fp32_result.onnx_path} "
+            f"(size={fp32_result.model_size_mb:.3f}MB "
+            f"sha256={fp32_result.onnx_sha256[:12]} parity={fp32_result.parity_passed})"
+        ]
+        if fp16_result is not None:
+            parts.append(
+                f"fp16={fp16_result.output_onnx_path} "
+                f"(size={fp16_result.output_size_mb:.3f}MB "
+                f"sha256={fp16_result.output_sha256[:12]})"
+            )
+        if int8_result is not None:
+            parts.append(
+                f"int8={int8_result.output_onnx_path} "
+                f"(size={int8_result.output_size_mb:.3f}MB "
+                f"sha256={int8_result.output_sha256[:12]} cal={int8_result.num_cal_samples})"
+            )
+        print("export ok: " + " | ".join(parts))
+    return 0
+
+
+def _run_bench(args: argparse.Namespace) -> int:
+    """Execute the ``bench`` subcommand with lazy benchmark imports."""
+    from defectops.eval.benchmark import (
+        BenchmarkConfig,
+        format_benchmark_markdown,
+        run_fixture_pareto_benchmark,
+    )
+
+    report = run_fixture_pareto_benchmark(
+        output_dir=args.output_dir,
+        config=BenchmarkConfig(
+            warmup_runs=args.warmup,
+            timed_runs=args.runs,
+            image_size=args.image_size,
+            seed=args.seed,
+        ),
+    )
+    if args.as_json:
+        print(report.model_dump_json(indent=2))
+    else:
+        print(format_benchmark_markdown(report))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the DefectOps CLI and return a process exit code."""
     parser = build_parser()
@@ -537,6 +735,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_gate_negative(args)
     if args.command == "train":
         return _run_train(args)
+    if args.command == "export":
+        return _run_export(args)
+    if args.command == "bench":
+        return _run_bench(args)
 
     phase = _PHASE_STUBS[args.command]
     todo(phase, args.command)

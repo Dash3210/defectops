@@ -164,9 +164,9 @@ def test_cli_gate_negative_val_json_and_human(
     assert "passed=False" in out_fail
 
 
-def test_cli_export_stub_exits_2() -> None:
+def test_cli_serve_stub_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
-        main(["export"])
+        main(["serve"])
     assert exc_info.value.code == 2
 
 

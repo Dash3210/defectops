@@ -30,6 +30,16 @@ if TYPE_CHECKING:
         MultiScaleAnomalyAdapter,
         OfflineTinyViTBackbone,
     )
+    from defectops.models.distill import (
+        DistillConfig,
+        DistillRunSummary,
+        InvertedBottleneckBlock,
+        StudentConfig,
+        StudentDefectNet,
+        StudentDefectPredictor,
+        compute_distillation_loss,
+        run_distillation,
+    )
 
 __all__ = [
     "BackboneMode",
@@ -37,16 +47,24 @@ __all__ = [
     "DINOv2Config",
     "DINOv2DefectPredictor",
     "DefectPredictor",
+    "DistillConfig",
+    "DistillRunSummary",
+    "InvertedBottleneckBlock",
     "MultiScaleAnomalyAdapter",
     "OfflineTinyViTBackbone",
     "PatchCoreConfig",
     "PredictionOutput",
     "ResNet18PatchCore",
+    "StudentConfig",
+    "StudentDefectNet",
+    "StudentDefectPredictor",
     "TileBox",
     "TiledDefectPredictor",
     "TilingConfig",
+    "compute_distillation_loss",
     "compute_tile_grid",
     "make_feather_weight",
+    "run_distillation",
     "slice_image_tiles",
     "stitch_tile_maps",
 ]
@@ -62,6 +80,18 @@ _DINOV2_EXPORTS = frozenset(
         "OfflineTinyViTBackbone",
     }
 )
+_DISTILL_EXPORTS = frozenset(
+    {
+        "DistillConfig",
+        "DistillRunSummary",
+        "InvertedBottleneckBlock",
+        "StudentConfig",
+        "StudentDefectNet",
+        "StudentDefectPredictor",
+        "compute_distillation_loss",
+        "run_distillation",
+    }
+)
 
 
 def __getattr__(name: str) -> Any:
@@ -74,4 +104,8 @@ def __getattr__(name: str) -> Any:
         from defectops.models import dinov2_head
 
         return getattr(dinov2_head, name)
+    if name in _DISTILL_EXPORTS:
+        from defectops.models import distill
+
+        return getattr(distill, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

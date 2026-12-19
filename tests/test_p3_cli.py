@@ -1,4 +1,4 @@
-"""Tests for P3 CLI subcommand (train), export stub, and torch-free package exports."""
+"""Tests for P3 CLI subcommand (train), serve stub, and torch-free package exports."""
 
 from __future__ import annotations
 
@@ -100,9 +100,9 @@ def test_cli_train_full_run_text_output_and_checkpoint(
     assert loaded.config.image_size == 56
 
 
-def test_cli_export_stub_exits_2() -> None:
+def test_cli_serve_stub_exits_2() -> None:
     with pytest.raises(SystemExit) as exc_info:
-        main(["export"])
+        main(["serve"])
     assert exc_info.value.code == 2
 
 

@@ -371,3 +371,77 @@ Implement the Phase P3 training runner in `defectops.train.runner` and expose it
 - Training preserves strict train-only-normal split hygiene with zero test or validation leakage.
 - Hard-negative background mining and Focal + Dice terms keep pixel localization sharp on tiny defects without inflating false alarms on normal backgrounds.
 - Cloud GPU training fails closed after a single measured epoch if projected CU exceeds the `<= 250` CU Phase P3 cap.
+
+---
+
+## ADR-015: Compact Student Model Family (`models/distill.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option C (`confidence=0.9952`, `P(C)=0.9968`).
+
+### Context
+
+Phase P3 delivers a high-accuracy frozen DINOv2 ViT-S/14 + SAHI teacher, which is well suited for offline inspection and knowledge distillation but heavier than required for low-latency CPU and edge ONNX Runtime serving. Phase P4 requires a compact, deterministic student architecture that exports cleanly to static ONNX opset 17, quantizes reliably under static QDQ INT8 PTQ without unsupported transformer operators, and trains within the hard `<= 100` CU Phase P4 cap.
+
+### Decision
+
+Implement a MobileNetV4-style Universal Inverted Bottleneck (UIB) CNN encoder-decoder (`StudentDefectNet` built from `InvertedBottleneckBlock` and wrapped by `StudentDefectPredictor`) in `defectops.models.distill`:
+
+- Restrict every layer to static ONNX opset-17 and QDQ-INT8-safe operators (`Conv2d`, `BatchNorm2d`, `ReLU`, depthwise 3x3 convolutions, bilinear `interpolate`, `AdaptiveAvgPool2d`, `amax`, `Linear`) with dual outputs `(image_logits[B, 1], mask_logits[B, 1, H, W])`.
+- Distill from the Phase P3 teacher using `compute_distillation_loss` and `run_distillation`, combining temperature-scaled image-logit KD, spatial-heatmap KD, and supervised BCE + Dice loss on normal-only training splits with deterministic online synthetic defect augmentations.
+- Enforce the mandatory Epoch-1 CU pre-flight check against the hard `<= 100` CU Phase P4 cap (`config.budget.p4_cap_cu`) before Epoch 2 starts, persist atomic `weights_only=True`-safe checkpoints, and lazy-load all distillation symbols from `defectops.models` via `__getattr__` so `import defectops.models` remains strictly torch-free.
+
+### Consequences
+
+- Student models stay compact, deterministic, and directly exportable to ONNX opset 17 with zero custom ops or dynamic transformer control flow.
+- Both image-level anomaly scoring and dense pixel-level defect localization transfer from the DINOv2 teacher under the `<= 100` CU Phase P4 budget.
+
+---
+
+## ADR-016: ONNX Export, FP16 Packing & `cal`-Only Static QDQ INT8 PTQ (`export/onnx_export.py`, `export/quantize.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_verify`) returned **`VERIFIED`** (`probability_true=0.9763`, `confidence=0.9526`).
+
+### Context
+
+Production inference in Phase P5+ must execute without importing PyTorch while guaranteeing that exported ONNX graphs match PyTorch outputs, FP16 artifacts execute cleanly on both CPU and GPU ORT providers, and INT8 Post-Training Quantization (PTQ) neither leaks held-out evaluation splits nor silently degrades microscopic defect recall.
+
+### Decision
+
+Implement the PyTorch-free ONNX export, serving predictor, and quantization pipeline in `defectops.export.onnx_export` and `defectops.export.quantize`:
+
+- Provide a strictly PyTorch-free `OnnxDefectPredictor` backed by ONNX Runtime with optional SHA-256 verification and `DefectPredictor` protocol compliance.
+- Export FP32 models to ONNX opset 17 (`export_model_to_onnx`) with mandatory atomic writes, `onnx.checker.check_model`, and strict PyTorch-vs-ONNX numerical parity verification (`atol=1e-4`, raising `OnnxParityError` on divergence).
+- Convert FP32 graphs to weight-packed FP16 (`convert_onnx_to_fp16`) using IEEE `FLOAT16` initializers cast at graph boundaries so FP32 graph I/O remains `CPUExecutionProvider`-safe.
+- Perform static QDQ INT8 PTQ (`quantize_onnx_int8_static`) calibrated strictly on `split == "cal"` records (`QuantizationCalSample`), failing closed with `CalibrationLeakageError` if `cal_samples` is empty or contains any non-`cal` split.
+- Enforce automated small-defect collapse auditing via `verify_int8_no_collapse`, requiring `auroc_retention >= 0.97` and `micro_recall_drop <= 0.03` (raising `QuantizationCollapseError` on violation) and setting `needs_qat = True` whenever `auroc_retention < 0.98`.
+
+### Consequences
+
+- `import defectops.export` and ONNX Runtime inference run completely free of `torch` and `torchvision`.
+- Split leakage into INT8 PTQ calibration and silent quantization collapse on microscopic defects fail closed automatically in code and CI.
+
+---
+
+## ADR-017: Hardware-Tagged Pareto Benchmarker (`eval/benchmark.py`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.9381`, `P(A)=0.9691`).
+
+### Context
+
+Latency and memory claims for FP32, FP16, and INT8 ONNX models are meaningless unless measured with explicit warmup, repeatable timed passes, process memory tracking, artifact content digests, and explicit host hardware provenance.
+
+### Decision
+
+Implement a PyTorch-free hardware-tagged Pareto benchmarker in `defectops.eval.benchmark` (`BenchmarkConfig`, `VariantBenchmarkRow`, `ParetoBenchmarkReport`, `detect_hardware_tag`, `benchmark_onnx_variant`, `run_onnx_benchmark`, `run_fixture_pareto_benchmark`, `format_benchmark_markdown`) exposed through `defectops.eval` and `defectops bench` (`make bench`):
+
+- Execute explicit unmeasured warmup passes (`warmup_runs`) followed by `N` timed inference runs (`timed_runs`) per variant across `student_fp32`, `student_fp16`, and `student_int8`.
+- Record `p50_ms`, `p95_ms`, `fps`, `model_size_mb`, `peak_rss_mb` (OS-native working set / `rusage` with `tracemalloc` fallback), `onnx_sha256`, and pure-stdlib `hardware_tag` (`<OS>-<Arch>-<Accelerator>`) in frozen Pydantic v2 report schemas.
+- Emit machine-readable JSON (`--json`) or GitHub-flavored Markdown tables (`format_benchmark_markdown`) while keeping `import defectops.eval` strictly torch-free.
+
+### Consequences
+
+- Every benchmark table is tied to exact ONNX SHA-256 digests and hardware provenance, preventing apples-to-oranges comparisons across CPU and GPU hosts.
+- `make bench` and `defectops bench` provide one-command reproducible FP32 vs FP16 vs INT8 Pareto telemetry locally and in Colab.
