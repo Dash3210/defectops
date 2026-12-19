@@ -1,4 +1,4 @@
-"""Tests for P4 CLI subcommands (export, bench), serve stub, and torch-free exports."""
+"""Tests for P4 CLI subcommands (export, bench), P6 phase gate, and torch-free exports."""
 
 from __future__ import annotations
 
@@ -172,9 +172,11 @@ def test_cli_bench_json_and_markdown(
     assert "| Variant | Size (MB) | p50 (ms) | p95 (ms) | FPS | Peak RSS (MB) |" in out_md
 
 
-def test_cli_serve_stub_exits_2() -> None:
+def test_phase_todo_p6_docker_exits_2() -> None:
+    from defectops._phase import todo
+
     with pytest.raises(SystemExit) as exc_info:
-        main(["serve"])
+        todo("P6", "docker")
     assert exc_info.value.code == 2
 
 
@@ -207,7 +209,7 @@ def test_p4_packages_are_torch_free() -> None:
         "'compute_distillation_loss', 'run_distillation'"
         "}; "
         "assert not (expected_models_distill - set(mdl.__all__)); "
-        "assert cli._PHASE_STUBS == {'serve': 'P5'}"
+        "assert cli._PHASE_STUBS == {}"
     )
     completed = subprocess.run(
         [sys.executable, "-c", check_script],

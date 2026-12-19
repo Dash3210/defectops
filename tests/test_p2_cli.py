@@ -164,9 +164,11 @@ def test_cli_gate_negative_val_json_and_human(
     assert "passed=False" in out_fail
 
 
-def test_cli_serve_stub_exits_2() -> None:
+def test_phase_todo_p6_docker_exits_2() -> None:
+    from defectops._phase import todo
+
     with pytest.raises(SystemExit) as exc_info:
-        main(["serve"])
+        todo("P6", "docker")
     assert exc_info.value.code == 2
 
 

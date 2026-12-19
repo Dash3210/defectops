@@ -132,8 +132,10 @@ def test_cli_integration(
     assert main(["fixtures", "--verify", "--manifest", str(out_dir / "manifest.json")]) == 0
     _ = capsys.readouterr()
 
+    from defectops._phase import todo
+
     with pytest.raises(SystemExit) as exc_info:
-        main(["serve"])
+        todo("P6", "docker")
     assert exc_info.value.code == 2
 
 

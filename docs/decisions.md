@@ -445,3 +445,31 @@ Implement a PyTorch-free hardware-tagged Pareto benchmarker in `defectops.eval.b
 
 - Every benchmark table is tied to exact ONNX SHA-256 digests and hardware provenance, preventing apples-to-oranges comparisons across CPU and GPU hosts.
 - `make bench` and `defectops bench` provide one-command reproducible FP32 vs FP16 vs INT8 Pareto telemetry locally and in Colab.
+
+---
+
+## ADR-018: FastAPI + ONNX Runtime CPU Serving & Zero-CDN `/masterui` Workbench (`serve.py`, `static/index.html`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.4225`, `P(A)=0.7112` vs `P(B)=0.2888`).
+
+### Context
+
+Phase P5 requires a production-ready inference service and operator inspection console that executes exported `student_fp32`, `student_fp16`, and `student_int8` ONNX models on CPU without importing PyTorch, exposes Prometheus telemetry and hot-reloadable artifact manifests, rejects malformed or abusive uploads fail-closed, and deploys identically across local Uvicorn, Docker containers, and HuggingFace Spaces without external CDN dependencies.
+
+### Decision
+
+Implement a single-process, PyTorch-free FastAPI + ONNX Runtime CPU service in `defectops.serve` paired with a self-contained zero-CDN `/masterui` Operate inspection workbench packaged at `src/defectops/static/index.html`:
+
+- Expose `GET /` (zero-CDN `/masterui` workbench HTML), `GET /health`, `GET /ready`, `GET /metrics`, `GET /eval`, `GET /samples`, `POST /inspect`, and `POST /reload`.
+- Pin ONNX filenames, SHA-256 digests, `cal`-only isotonic calibration parameters, and Pareto benchmark telemetry inside a verified `serve_manifest.json` (`ServeManifest`), executing a dummy-tensor self-check per variant before marking the service ready.
+- Harden `POST /inspect` with a streaming 10 MB upload cap (`max_upload_bytes`), PNG/JPEG/WEBP magic-byte validation, Pillow pixel-count decompression-bomb checks (`max_image_pixels`), calibrated confidence + connected-component defect bounding boxes, PNG heatmap overlay generation, and input quality warnings.
+- Gate `POST /reload` behind `DEFECTOPS_RELOAD_TOKEN` (fail-closed `503` when unset) using constant-time `hmac.compare_digest` verification via `Authorization: Bearer <token>` or `X-Reload-Token`, keeping live state atomic on rejected reloads.
+- Bound Prometheus metric label cardinality strictly to manifest-loaded model variants and fixed outcomes (`normal`, `defect`) across `defectops_inspections_total`, `defectops_defect_rate`, `defectops_inspection_latency_seconds`, and `defectops_eval_metric`.
+- Keep `import defectops.serve` and `import defectops.cli` strictly PyTorch-free, lazy-importing PyTorch only inside `prepare_default_serve_artifacts` when bootstrapping default demo artifacts (`--auto-prepare` / `--prepare-only`).
+
+### Consequences
+
+- A single lightweight process serves both the machine API and the `/masterui` optical inspection workbench identically on local Uvicorn, Docker, and HuggingFace Spaces with zero CDN calls and zero PyTorch runtime dependency.
+- Tampered ONNX files, unauthenticated reload attempts, oversized uploads, decompression bombs, and non-image payloads fail closed without poisoning live inference state or Prometheus cardinality.
+- Operators and engineers can start a full local inspection loop in one command via `make serve` (`defectops serve --auto-prepare`).

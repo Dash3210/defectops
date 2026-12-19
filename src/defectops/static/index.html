@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>DefectOps — Optical Inspection Workbench</title>
+  <style>
+    :root {
+      --bg-canvas: #111418;
+      --bg-surface: #171b21;
+      --bg-inset: #1e242d;
+      --bg-hover: #242c37;
+      --border: rgba(235, 241, 248, 0.09);
+      --border-strong: rgba(235, 241, 248, 0.18);
+      --border-image: rgba(235, 241, 248, 0.12);
+
+      --ink-primary: #e6edf5;
+      --ink-secondary: #9aa7b8;
+      --ink-muted: #7f8d9f;
+      --ink-on-accent: #111418;
+
+      --accent: #d9923b;
+      --accent-soft: rgba(217, 146, 59, 0.14);
+      --accent-border: rgba(217, 146, 59, 0.45);
+
+      --status-pass: #3fb950;
+      --status-pass-soft: rgba(63, 185, 80, 0.12);
+      --status-pass-border: rgba(63, 185, 80, 0.42);
+
+      --status-defect: #e5534b;
+      --status-defect-ink: #f48680;
+      --status-defect-soft: rgba(229, 83, 75, 0.13);
+      --status-defect-border: rgba(229, 83, 75, 0.48);
+
+      --font-sans: system-ui, -apple-system, "Segoe UI", "IBM Plex Sans", "Liberation Sans", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+      --radius-panel: 12px;
+      --radius-inner: 8px;
+      --radius-control: 8px;
+      --radius-sm: 4px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-tap-highlight-color: transparent;
+      scrollbar-color: #364150 var(--bg-canvas);
+      scrollbar-width: thin;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      display: flex;
+      flex-direction: column;
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    ::selection {
+      background-color: rgba(217, 146, 59, 0.32);
+      color: var(--ink-primary);
+    }
+
+    input, select, textarea, button {
+      font-family: inherit;
+      caret-color: var(--accent);
+    }
+
+    input, select, textarea {
+      font-size: 1rem;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 16px;
+      top: -64px;
+      z-index: 100;
+      background-color: var(--accent);
+      color: var(--ink-on-accent);
+      font-weight: 600;
+      font-size: 0.875rem;
+      padding: 10px 16px;
+      border-radius: var(--radius-control);
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      text-wrap: balance;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    .mono, td, code, output {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .topbar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-control);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-strong);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-titles {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-titles h1 {
+      font-size: 1.0625rem;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sep {
+      color: var(--ink-muted);
+      font-size: 0.875rem;
+      user-select: none;
+    }
+
+    .brand-sub {
+      color: var(--ink-secondary);
+      font-size: 0.875rem;
+      font-weight: 400;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    /* Segmented Variant Switcher: outer 10px = inner 6px + 4px padding */
+    .variant-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-width: 100%;
+    }
+
+    .variant-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background-color: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+    }
+
+    .variant-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .variant-btn[aria-pressed="true"] {
+      background-color: var(--bg-surface);
+      color: var(--accent);
+      border-color: var(--accent-border);
+      font-weight: 600;
+    }
+
+    .variant-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: var(--radius-control);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background-color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.ready {
+      background-color: var(--status-pass);
+    }
+
+    .status-dot.degraded {
+      background-color: var(--status-defect);
+    }
+
+    .status-dot.busy {
+      background-color: var(--accent);
+    }
+
+    /* Main Container */
+    .shell {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    /* Telemetry Strip */
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      overflow: hidden;
+    }
+
+    .telemetry-cell {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      border-right: 1px solid var(--border);
+    }
+
+    .telemetry-cell:last-child {
+      border-right: 0;
+    }
+
+    .telemetry-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .telemetry-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .telemetry-sub {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      font-size: 0.875rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink-secondary);
+    }
+
+    .verdict-badge.pass {
+      border-color: var(--status-pass-border);
+      color: var(--status-pass);
+    }
+
+    .verdict-badge.defect {
+      border-color: var(--status-defect-border);
+      color: var(--status-defect);
+    }
+
+    .verdict-badge.inspecting {
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    /* Banners */
+    .banner {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      border-radius: var(--radius-panel);
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface);
+    }
+
+    .banner[hidden] {
+      display: none;
+    }
+
+    .banner.error {
+      background-color: var(--bg-surface);
+      border-color: var(--status-defect-border);
+    }
+
+    .banner.warning {
+      background-color: var(--bg-surface);
+      border-color: var(--accent-border);
+    }
+
+    .banner-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .banner-icon {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .banner.error .banner-icon {
+      color: var(--status-defect);
+    }
+
+    .banner.warning .banner-icon {
+      color: var(--accent);
+    }
+
+    .banner-text {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .banner-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .banner.error .banner-title {
+      color: var(--status-defect-ink);
+    }
+
+    .banner.warning .banner-title {
+      color: var(--accent);
+    }
+
+    .banner-desc {
+      font-size: 0.875rem;
+      color: var(--ink-primary);
+      max-width: 75ch;
+      overflow-wrap: anywhere;
+    }
+
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 16px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-inset);
+      color: var(--ink-primary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--ink-on-accent);
+      font-weight: 600;
+      min-height: 44px;
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      border-color: var(--border);
+      color: var(--ink-secondary);
+      padding: 8px 12px;
+    }
+
+    /* Main Asymmetric Workbench Grid */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 344px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .primary-col, .sidebar-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Panels: outer 12px = inner 8px + 4px or inner 4px + 8px */
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .panel-header h2 {
+      font-size: 0.9375rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .panel-meta {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .panel-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    /* Stage Controls Bar */
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 40px;
+    }
+
+    .slider-group label {
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .slider-input {
+      width: 132px;
+      height: 40px;
+      margin: 0;
+      accent-color: var(--accent);
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .slider-readout {
+      min-width: 44px;
+      text-align: right;
+      font-size: 0.8125rem;
+      color: var(--ink-primary);
+    }
+
+    .checkbox-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border);
+      background-color: var(--bg-inset);
+      font-size: 0.8125rem;
+      color: var(--ink-primary);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .checkbox-control input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Side-by-Side Comparison Stage */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .stage-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stage-pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stage-pane-title {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .stage-pane-caption {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Inset frame: radius 8px inside 16px padded panel */
+    .stage-viewport {
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      min-height: 300px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      padding: 24px 16px;
+      color: var(--ink-secondary);
+      max-width: 30ch;
+    }
+
+    .stage-empty svg {
+      color: var(--ink-muted);
+    }
+
+    .stage-empty-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .stage-empty-sub {
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .media-stack {
+      position: relative;
+      display: none;
+      max-width: 100%;
+      background-color: var(--bg-canvas);
+      border-radius: var(--radius-sm);
+      outline: 1px solid var(--border-image);
+      outline-offset: -1px;
+      overflow: hidden;
+    }
+
+    .media-stack.active {
+      display: block;
+    }
+
+    .media-stack img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: fill;
+      user-select: none;
+    }
+
+    .heatmap-layer {
+      opacity: 0.65;
+      pointer-events: none;
+    }
+
+    .heatmap-layer[hidden] {
+      display: none;
+    }
+
+    .contour-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: block;
+    }
+
+    .contour-svg[hidden], .contour-tags[hidden] {
+      display: none;
+    }
+
+    .contour-tags {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .contour-tag {
+      position: absolute;
+      background-color: rgba(17, 20, 24, 0.9);
+      border: 1px solid var(--status-defect);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.6875rem;
+      line-height: 1.2;
+      padding: 2px 4px;
+      border-radius: 3px;
+      white-space: nowrap;
+      transform: translateY(-100%);
+    }
+
+    .contour-tag.inside {
+      transform: translateY(2px);
+    }
+
+    /* Detected Regions Summary */
+    .regions-strip {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .regions-strip[hidden] {
+      display: none;
+    }
+
+    .regions-heading {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .regions-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .region-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--status-defect-border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--ink-primary);
+    }
+
+    .region-chip-id {
+      color: var(--status-defect-ink);
+      font-weight: 600;
+    }
+
+    .region-chip-coord {
+      color: var(--ink-secondary);
+    }
+
+    /* Dropzone */
+    .dropzone {
+      background-color: var(--bg-inset);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-inner);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+    }
+
+    .dropzone.drag-over {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .dropzone-icon {
+      color: var(--ink-secondary);
+    }
+
+    .dropzone-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dropzone-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .dropzone-hint {
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .active-file-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .active-file-bar[hidden] {
+      display: none;
+    }
+
+    .active-file-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .active-file-name {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .active-file-size {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+    }
+
+    /* Factory Samples List */
+    .samples-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sample-item {
+      appearance: none;
+      width: 100%;
+      min-height: 56px;
+      padding: 8px;
+      border-radius: var(--radius-inner);
+      border: 1px solid var(--border);
+      background-color: var(--bg-inset);
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      min-width: 0;
+      transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), transform 100ms var(--ease-out);
+    }
+
+    .sample-item:active {
+      transform: scale(0.98);
+    }
+
+    .sample-item[aria-pressed="true"] {
+      border-color: var(--accent-border);
+      background-color: var(--accent-soft);
+    }
+
+    .sample-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      object-fit: cover;
+      flex-shrink: 0;
+      background-color: var(--bg-canvas);
+      outline: 1px solid var(--border-image);
+      outline-offset: -1px;
+    }
+
+    .sample-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .sample-name {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sample-detail {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sample-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .sample-tag.normal {
+      color: var(--status-pass);
+      border-color: var(--status-pass-border);
+    }
+
+    .sample-tag.defect {
+      color: var(--status-defect);
+      border-color: var(--status-defect-border);
+    }
+
+    /* Pareto Table */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pareto-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      min-width: 560px;
+    }
+
+    .pareto-table th {
+      text-align: left;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      font-size: 0.75rem;
+    }
+
+    .pareto-table th.num, .pareto-table td.num {
+      text-align: right;
+    }
+
+    .pareto-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink-primary);
+      white-space: nowrap;
+    }
+
+    .pareto-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .pareto-table tbody tr.active-row {
+      background-color: var(--accent-soft);
+    }
+
+    .pareto-table tbody tr.active-row td:first-child {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .variant-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .active-marker {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .hash-code {
+      color: var(--ink-secondary);
+      font-size: 0.75rem;
+    }
+
+    .table-empty {
+      padding: 20px 16px;
+      text-align: center;
+      color: var(--ink-secondary);
+      font-size: 0.875rem;
+    }
+
+    /* Artifact Digests List */
+    .digest-list {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .digest-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      min-width: 0;
+    }
+
+    .digest-row dt {
+      color: var(--ink-primary);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .digest-row dd {
+      margin: 0;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Hover Guards (touch devices never get sticky hover) */
+    @media (hover: hover) {
+      .variant-btn:hover:not(:disabled):not([aria-pressed="true"]) {
+        background-color: var(--bg-hover);
+        color: var(--ink-primary);
+      }
+
+      .btn:hover:not(:disabled) {
+        background-color: var(--bg-hover);
+        border-color: rgba(235, 241, 248, 0.28);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background-color: #e29e4a;
+        border-color: #e29e4a;
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        background-color: var(--bg-inset);
+        color: var(--ink-primary);
+      }
+
+      .checkbox-control:hover {
+        border-color: var(--border-strong);
+      }
+
+      .sample-item:hover:not([aria-pressed="true"]) {
+        background-color: var(--bg-hover);
+        border-color: var(--border-strong);
+      }
+
+      .pareto-table tbody tr:hover:not(.active-row) {
+        background-color: rgba(235, 241, 248, 0.03);
+      }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1100px) {
+      .workbench-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .telemetry-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .telemetry-cell:nth-child(3) {
+        border-right: 0;
+      }
+
+      .telemetry-cell:nth-child(n + 4) {
+        border-top: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 768px) {
+      .topbar-inner {
+        padding: 12px 16px;
+      }
+
+      .shell {
+        padding: 16px 16px 24px;
+      }
+
+      .brand-sep, .brand-sub {
+        display: none;
+      }
+
+      .topbar-controls {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .variant-track {
+        flex: 1 1 auto;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .variant-btn {
+        padding: 8px 6px;
+        font-size: 0.75rem;
+        text-align: center;
+      }
+
+      .telemetry-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .telemetry-cell {
+        border-right: 1px solid var(--border);
+        border-top: 1px solid var(--border);
+      }
+
+      .telemetry-cell:nth-child(1),
+      .telemetry-cell:nth-child(2) {
+        border-top: 0;
+      }
+
+      .telemetry-cell:nth-child(2n) {
+        border-right: 0;
+      }
+
+      .telemetry-cell:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+        border-right: 0;
+      }
+
+      .stage-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .stage-viewport {
+        min-height: 240px;
+      }
+
+      .slider-group {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .slider-input {
+        flex: 1 1 auto;
+      }
+
+      .banner {
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to inspection stage</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square">
+            <rect x="2" y="2" width="14" height="14" rx="2"></rect>
+            <line x1="9" y1="5" x2="9" y2="13"></line>
+            <line x1="5" y1="9" x2="13" y2="9"></line>
+            <circle cx="9" cy="9" r="2.5"></circle>
+          </svg>
+        </span>
+        <div class="brand-titles">
+          <h1>DefectOps</h1>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <span class="brand-sub">Optical inspection workbench</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="variant-track" role="group" aria-label="Model precision variant" id="variant-switcher">
+          <button type="button" class="variant-btn" data-variant="student_int8" aria-pressed="true">student_int8</button>
+          <button type="button" class="variant-btn" data-variant="student_fp16" aria-pressed="false">student_fp16</button>
+          <button type="button" class="variant-btn" data-variant="student_fp32" aria-pressed="false">student_fp32</button>
+        </div>
+
+        <div class="health-pill" id="health-pill" aria-live="polite" aria-atomic="true">
+          <span class="status-dot busy" id="health-dot" aria-hidden="true"></span>
+          <span id="health-text">Connecting</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="shell">
+    <!-- Live Tabular Telemetry Strip -->
+    <section aria-label="Live inspection telemetry" class="telemetry-strip">
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Verdict</span>
+        <div class="telemetry-value" aria-live="polite" aria-atomic="true">
+          <span class="verdict-badge" id="verdict-badge">
+            <span class="status-dot" id="verdict-dot" aria-hidden="true"></span>
+            <span id="verdict-text">IDLE</span>
+          </span>
+        </div>
+        <span class="telemetry-sub" id="verdict-sub">Select a sample or upload a part</span>
+      </div>
+
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Anomaly score</span>
+        <div class="telemetry-value" id="metric-score">--</div>
+        <span class="telemetry-sub" id="metric-score-sub">Raw model score</span>
+      </div>
+
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Calibrated confidence</span>
+        <div class="telemetry-value" id="metric-confidence">--</div>
+        <span class="telemetry-sub" id="metric-threshold">Threshold --</span>
+      </div>
+
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Inference latency</span>
+        <div class="telemetry-value" id="metric-latency">--</div>
+        <span class="telemetry-sub" id="metric-variant">Variant student_int8</span>
+      </div>
+
+      <div class="telemetry-cell">
+        <span class="telemetry-label">Defect contours</span>
+        <div class="telemetry-value" id="metric-contours">--</div>
+        <span class="telemetry-sub" id="metric-peak">Peak score --</span>
+      </div>
+    </section>
+
+    <!-- Quality Warning Strip -->
+    <div id="warning-banner" class="banner warning" aria-live="polite" aria-atomic="true" hidden>
+      <div class="banner-body">
+        <svg class="banner-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 2.5L16 15H2L9 2.5Z"></path>
+          <line x1="9" y1="7" x2="9" y2="10.5"></line>
+          <circle cx="9" cy="12.75" r="0.6" fill="currentColor"></circle>
+        </svg>
+        <div class="banner-text">
+          <span class="banner-title">Image quality notice</span>
+          <p class="banner-desc" id="warning-message"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actionable Error Banner -->
+    <div id="error-banner" class="banner error" aria-live="polite" aria-atomic="true" hidden>
+      <div class="banner-body">
+        <svg class="banner-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="9" r="7"></circle>
+          <line x1="9" y1="5.5" x2="9" y2="9.5"></line>
+          <circle cx="9" cy="12.25" r="0.6" fill="currentColor"></circle>
+        </svg>
+        <div class="banner-text">
+          <span class="banner-title" id="error-title">Inspection failed</span>
+          <p class="banner-desc" id="error-message"></p>
+        </div>
+      </div>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-ghost" id="error-retry-btn" hidden>Retry</button>
+        <button type="button" class="btn btn-ghost" id="error-dismiss-btn">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Main Workbench Grid -->
+    <div class="workbench-grid">
+      <div class="primary-col">
+        <!-- Side-by-Side Comparison Stage -->
+        <section class="panel" aria-labelledby="stage-heading" id="stage-section">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 id="stage-heading">Comparison stage</h2>
+              <span class="panel-meta" id="stage-part-meta">No part loaded</span>
+            </div>
+
+            <div class="stage-controls">
+              <div class="slider-group">
+                <label for="opacity-slider">Heatmap opacity</label>
+                <input
+                  type="range"
+                  id="opacity-slider"
+                  class="slider-input"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value="65"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="65"
+                  aria-valuetext="65%"
+                >
+                <output for="opacity-slider" id="opacity-output" class="slider-readout">65%</output>
+              </div>
+
+              <label class="checkbox-control" for="contours-toggle">
+                <input type="checkbox" id="contours-toggle" checked>
+                <span>Show contours</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="stage-grid">
+              <!-- Left Panel: Original -->
+              <div class="stage-pane">
+                <div class="stage-pane-head">
+                  <span class="stage-pane-title">Original part</span>
+                  <span class="stage-pane-caption" id="orig-caption">Awaiting input</span>
+                </div>
+                <div class="stage-viewport" id="orig-viewport">
+                  <div class="stage-empty" id="orig-empty">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                      <circle cx="8.5" cy="9.5" r="1.5"></circle>
+                      <path d="M21 16l-5-5-4 4-3-3-6 6"></path>
+                    </svg>
+                    <span class="stage-empty-title">No inspection image</span>
+                    <span class="stage-empty-sub">Upload a PNG, JPEG, or WebP image or pick a factory sample.</span>
+                  </div>
+                  <div class="media-stack" id="orig-stack">
+                    <img id="orig-img" alt="Original part under optical inspection">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right Panel: Heatmap Overlay + Bounding Contours -->
+              <div class="stage-pane">
+                <div class="stage-pane-head">
+                  <span class="stage-pane-title">Anomaly heatmap and contours</span>
+                  <span class="stage-pane-caption" id="overlay-caption">Opacity 65%</span>
+                </div>
+                <div class="stage-viewport" id="overlay-viewport">
+                  <div class="stage-empty" id="overlay-empty">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                      <rect x="8" y="8" width="8" height="8" rx="1"></rect>
+                    </svg>
+                    <span class="stage-empty-title">Heatmap standby</span>
+                    <span class="stage-empty-sub">Composited anomaly map and defect contours appear here.</span>
+                  </div>
+                  <div class="media-stack" id="overlay-stack">
+                    <img id="overlay-base-img" alt="Original part base layer for anomaly heatmap">
+                    <img id="heatmap-img" class="heatmap-layer" alt="Predicted anomaly heatmap overlay" hidden>
+                    <svg id="contour-svg" class="contour-svg" aria-hidden="true"></svg>
+                    <div id="contour-tags" class="contour-tags" aria-hidden="true"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Accessible list of detected defect regions -->
+            <div class="regions-strip" id="regions-strip" hidden>
+              <span class="regions-heading">Detected defect regions</span>
+              <ul class="regions-list" id="regions-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Benchmark Pareto Telemetry -->
+        <section class="panel" aria-labelledby="pareto-heading">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2 id="pareto-heading">Pareto latency telemetry</h2>
+              <span class="panel-meta" id="eval-hw-meta">Loading benchmark</span>
+            </div>
+            <span class="panel-meta" id="eval-hash-meta"></span>
+          </div>
+
+          <div class="table-scroll">
+            <table class="pareto-table" aria-describedby="eval-hw-meta">
+              <thead>
+                <tr>
+                  <th scope="col">Variant</th>
+                  <th scope="col" class="num">Size (MB)</th>
+                  <th scope="col" class="num">p50 (ms)</th>
+                  <th scope="col" class="num">p95 (ms)</th>
+                  <th scope="col" class="num">FPS</th>
+                  <th scope="col" class="num">ONNX SHA-256</th>
+                </tr>
+              </thead>
+              <tbody id="pareto-tbody">
+                <tr>
+                  <td colspan="6" class="table-empty">Loading evaluation telemetry...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sidebar Controls -->
+      <aside class="sidebar-col" aria-label="Inspection input and artifact controls">
+        <!-- Upload Panel -->
+        <section class="panel" aria-labelledby="upload-heading">
+          <div class="panel-header">
+            <h2 id="upload-heading">Inspect part image</h2>
+            <span class="panel-meta">&lt;= 10 MB</span>
+          </div>
+          <div class="panel-body">
+            <div class="dropzone" id="dropzone">
+              <svg class="dropzone-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 14V4"></path>
+                <path d="M7.5 7.5L11 4l3.5 3.5"></path>
+                <path d="M4 14.5v2a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-2"></path>
+              </svg>
+              <div class="dropzone-copy">
+                <span class="dropzone-title">Drop an image here</span>
+                <span class="dropzone-hint">PNG, JPEG, or WebP up to 10 MB.</span>
+              </div>
+              <label for="file-input" class="sr-only">Part image file (PNG, JPEG, or WebP up to 10 MB)</label>
+              <input
+                type="file"
+                id="file-input"
+                class="sr-only"
+                accept="image/png,image/jpeg,image/webp"
+              >
+              <button type="button" class="btn btn-primary" id="browse-btn">Choose image</button>
+            </div>
+
+            <div class="active-file-bar" id="active-file-bar" hidden>
+              <div class="active-file-info">
+                <span class="active-file-name" id="active-file-name"></span>
+                <span class="active-file-size" id="active-file-size"></span>
+              </div>
+              <button type="button" class="btn" id="rerun-btn">Re-run</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Factory Samples Picker -->
+        <section class="panel" aria-labelledby="samples-heading">
+          <div class="panel-header">
+            <h2 id="samples-heading">Factory samples</h2>
+            <span class="panel-meta" id="samples-count">Loading</span>
+          </div>
+          <div class="panel-body">
+            <div class="samples-list" id="samples-list" role="group" aria-label="Preloaded factory samples">
+              <p class="stage-empty-sub">Loading factory samples...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Loaded Artifact Digests -->
+        <section class="panel" aria-labelledby="artifacts-heading">
+          <div class="panel-header">
+            <h2 id="artifacts-heading">Loaded artifacts</h2>
+            <span class="panel-meta" id="artifacts-device">--</span>
+          </div>
+          <div class="panel-body">
+            <dl class="digest-list" id="artifact-digests">
+              <div class="digest-row">
+                <dt>Status</dt>
+                <dd>Waiting for health check</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+      const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
+      const ALLOWED_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const VARIANT_ORDER = ["student_int8", "student_fp16", "student_fp32"];
+      const pluralRules = new Intl.PluralRules("en-US");
+
+      const state = {
+        variant: "student_int8",
+        loadedVariants: new Set(VARIANT_ORDER),
+        opacity: 65,
+        showContours: true,
+        currentBlob: null,
+        currentName: "",
+        currentSource: "",
+        currentSampleId: null,
+        currentObjectUrl: null,
+        naturalWidth: 0,
+        naturalHeight: 0,
+        lastResult: null,
+        evalRows: [],
+        samples: [],
+        inspectController: null,
+        inspectSeq: 0,
+        lastRetryAction: null
+      };
+
+      const el = {
+        variantButtons: Array.from(document.querySelectorAll(".variant-btn")),
+        healthDot: document.getElementById("health-dot"),
+        healthText: document.getElementById("health-text"),
+        verdictBadge: document.getElementById("verdict-badge"),
+        verdictDot: document.getElementById("verdict-dot"),
+        verdictText: document.getElementById("verdict-text"),
+        verdictSub: document.getElementById("verdict-sub"),
+        metricScore: document.getElementById("metric-score"),
+        metricThreshold: document.getElementById("metric-threshold"),
+        metricConfidence: document.getElementById("metric-confidence"),
+        metricLatency: document.getElementById("metric-latency"),
+        metricVariant: document.getElementById("metric-variant"),
+        metricContours: document.getElementById("metric-contours"),
+        metricPeak: document.getElementById("metric-peak"),
+        warningBanner: document.getElementById("warning-banner"),
+        warningMessage: document.getElementById("warning-message"),
+        errorBanner: document.getElementById("error-banner"),
+        errorTitle: document.getElementById("error-title"),
+        errorMessage: document.getElementById("error-message"),
+        errorRetryBtn: document.getElementById("error-retry-btn"),
+        errorDismissBtn: document.getElementById("error-dismiss-btn"),
+        stageSection: document.getElementById("stage-section"),
+        stagePartMeta: document.getElementById("stage-part-meta"),
+        opacitySlider: document.getElementById("opacity-slider"),
+        opacityOutput: document.getElementById("opacity-output"),
+        contoursToggle: document.getElementById("contours-toggle"),
+        origCaption: document.getElementById("orig-caption"),
+        overlayCaption: document.getElementById("overlay-caption"),
+        origEmpty: document.getElementById("orig-empty"),
+        overlayEmpty: document.getElementById("overlay-empty"),
+        origStack: document.getElementById("orig-stack"),
+        overlayStack: document.getElementById("overlay-stack"),
+        origImg: document.getElementById("orig-img"),
+        overlayBaseImg: document.getElementById("overlay-base-img"),
+        heatmapImg: document.getElementById("heatmap-img"),
+        contourSvg: document.getElementById("contour-svg"),
+        contourTags: document.getElementById("contour-tags"),
+        regionsStrip: document.getElementById("regions-strip"),
+        regionsList: document.getElementById("regions-list"),
+        evalHwMeta: document.getElementById("eval-hw-meta"),
+        evalHashMeta: document.getElementById("eval-hash-meta"),
+        paretoTbody: document.getElementById("pareto-tbody"),
+        dropzone: document.getElementById("dropzone"),
+        fileInput: document.getElementById("file-input"),
+        browseBtn: document.getElementById("browse-btn"),
+        activeFileBar: document.getElementById("active-file-bar"),
+        activeFileName: document.getElementById("active-file-name"),
+        activeFileSize: document.getElementById("active-file-size"),
+        rerunBtn: document.getElementById("rerun-btn"),
+        samplesCount: document.getElementById("samples-count"),
+        samplesList: document.getElementById("samples-list"),
+        artifactsDevice: document.getElementById("artifacts-device"),
+        artifactDigests: document.getElementById("artifact-digests")
+      };
+
+      function formatCount(count, singular, plural) {
+        return `${count} ${pluralRules.select(count) === "one" ? singular : plural}`;
+      }
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return "--";
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function shortHash(hash) {
+        if (typeof hash !== "string" || !hash) return "--";
+        return hash.slice(0, 12);
+      }
+
+      function formatCategory(category) {
+        const labels = {
+          pcb_micro: "PCB Micro",
+          metal_nut: "Metal Nut",
+          tile_surface: "Tile Surface"
+        };
+        return labels[category] || String(category || "Unknown");
+      }
+
+      function formatDefectType(defectType) {
+        if (!defectType) return "normal";
+        return String(defectType).replace(/_/g, " ");
+      }
+
+      function toDataUri(b64, mime) {
+        if (typeof b64 !== "string" || !b64) return "";
+        if (b64.startsWith("data:")) return b64;
+        return `data:${mime || "image/png"};base64,${b64}`;
+      }
+
+      function base64ToBlob(b64, mime) {
+        const clean = typeof b64 === "string" && b64.includes(",")
+          ? b64.slice(b64.indexOf(",") + 1)
+          : String(b64 || "");
+        const binary = window.atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: mime || "image/png" });
+      }
+
+      function extractErrorDetail(payload, fallback) {
+        if (!payload) return fallback;
+        if (typeof payload.detail === "string" && payload.detail.trim()) {
+          return payload.detail.trim();
+        }
+        if (Array.isArray(payload.detail) && payload.detail.length > 0) {
+          const first = payload.detail[0];
+          if (first && typeof first.msg === "string") {
+            return first.msg;
+          }
+        }
+        if (typeof payload.reason === "string" && payload.reason.trim()) {
+          return payload.reason.trim();
+        }
+        return fallback;
+      }
+
+      function showError(title, message, retryFn) {
+        el.errorTitle.textContent = title;
+        el.errorMessage.textContent = message;
+        state.lastRetryAction = typeof retryFn === "function" ? retryFn : null;
+        el.errorRetryBtn.hidden = !state.lastRetryAction;
+        el.errorBanner.hidden = false;
+      }
+
+      function clearError() {
+        el.errorBanner.hidden = true;
+        el.errorMessage.textContent = "";
+        state.lastRetryAction = null;
+        el.errorRetryBtn.hidden = true;
+      }
+
+      function setQualityWarning(warning) {
+        if (typeof warning === "string" && warning.trim()) {
+          el.warningMessage.textContent = warning.trim();
+          el.warningBanner.hidden = false;
+        } else {
+          el.warningMessage.textContent = "";
+          el.warningBanner.hidden = true;
+        }
+      }
+
+      function updateVariantButtons() {
+        for (const btn of el.variantButtons) {
+          const v = btn.dataset.variant;
+          const isSelected = v === state.variant;
+          btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+          if (state.loadedVariants.size > 0) {
+            btn.disabled = !state.loadedVariants.has(v);
+          } else {
+            btn.disabled = false;
+          }
+        }
+        el.metricVariant.textContent = `Variant ${state.variant}`;
+        renderParetoTable();
+      }
+
+      function selectVariant(nextVariant) {
+        if (!nextVariant || nextVariant === state.variant) return;
+        if (state.loadedVariants.size > 0 && !state.loadedVariants.has(nextVariant)) return;
+        state.variant = nextVariant;
+        updateVariantButtons();
+        if (state.currentBlob) {
+          runInspection();
+        }
+      }
+
+      function applyMediaGeometry(width, height) {
+        const safeW = Math.max(1, width || 1);
+        const safeH = Math.max(1, height || 1);
+        state.naturalWidth = safeW;
+        state.naturalHeight = safeH;
+
+        const maxStageHeight = 380;
+        const widthAtMaxHeight = Math.round((maxStageHeight * safeW) / safeH);
+        const cssAspect = `${safeW} / ${safeH}`;
+        const cssWidth = `min(100%, ${Math.max(48, widthAtMaxHeight)}px)`;
+
+        for (const stack of [el.origStack, el.overlayStack]) {
+          stack.style.aspectRatio = cssAspect;
+          stack.style.width = cssWidth;
+          stack.classList.add("active");
+        }
+
+        el.origEmpty.hidden = true;
+        el.overlayEmpty.hidden = true;
+        el.stagePartMeta.textContent = `${state.currentName} (${safeW} x ${safeH} px)`;
+        el.stagePartMeta.title = `${state.currentName} (${safeW} x ${safeH} px)`;
+
+        if (state.lastResult) {
+          renderContours(state.lastResult.defect_boxes || []);
+        }
+      }
+
+      function setLoadedImage(blob, name, sourceLabel, sampleId) {
+        if (state.currentObjectUrl) {
+          URL.revokeObjectURL(state.currentObjectUrl);
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        state.currentBlob = blob;
+        state.currentName = name;
+        state.currentSource = sourceLabel;
+        state.currentSampleId = sampleId || null;
+        state.currentObjectUrl = objectUrl;
+        state.naturalWidth = 0;
+        state.naturalHeight = 0;
+        state.lastResult = null;
+
+        el.origCaption.textContent = sourceLabel;
+        el.activeFileName.textContent = name;
+        el.activeFileName.title = name;
+        el.activeFileSize.textContent = formatBytes(blob.size);
+        el.activeFileBar.hidden = false;
+
+        el.heatmapImg.hidden = true;
+        el.heatmapImg.removeAttribute("src");
+        clearContours();
+        setQualityWarning(null);
+        updateSampleSelection();
+
+        el.origImg.onload = function () {
+          applyMediaGeometry(el.origImg.naturalWidth, el.origImg.naturalHeight);
+        };
+        el.origImg.onerror = function () {
+          el.origStack.classList.remove("active");
+          el.overlayStack.classList.remove("active");
+          el.origEmpty.hidden = false;
+          el.overlayEmpty.hidden = false;
+          el.stagePartMeta.textContent = `${name} (preview unavailable)`;
+        };
+        el.origImg.src = objectUrl;
+        el.overlayBaseImg.src = objectUrl;
+      }
+
+      function setInspectingState() {
+        el.stageSection.setAttribute("aria-busy", "true");
+        el.verdictBadge.className = "verdict-badge inspecting";
+        el.verdictDot.className = "status-dot busy";
+        el.verdictText.textContent = "INSPECTING";
+        el.verdictSub.textContent = `Running ${state.variant}`;
+        el.rerunBtn.disabled = true;
+      }
+
+      function renderInspectionResult(data) {
+        state.lastResult = data;
+        el.stageSection.setAttribute("aria-busy", "false");
+        el.rerunBtn.disabled = false;
+
+        const isDefect = Boolean(data.is_defect);
+        el.verdictBadge.className = `verdict-badge ${isDefect ? "defect" : "pass"}`;
+        el.verdictDot.className = `status-dot ${isDefect ? "degraded" : "ready"}`;
+        el.verdictText.textContent = isDefect ? "DEFECT" : "PASS";
+        el.verdictSub.textContent = isDefect ? "Anomaly exceeds threshold" : "Within calibrated baseline";
+
+        const score = Number(data.anomaly_score);
+        const threshold = Number(data.threshold);
+        const conf = Number(data.confidence_calibrated);
+        const latency = Number(data.latency_ms);
+        const boxes = Array.isArray(data.defect_boxes) ? data.defect_boxes : [];
+
+        el.metricScore.textContent = Number.isFinite(score) ? score.toFixed(4) : "--";
+        el.metricConfidence.textContent = Number.isFinite(conf) ? `${(conf * 100).toFixed(1)}%` : "--";
+        el.metricThreshold.textContent = Number.isFinite(threshold) ? `Threshold ${(threshold * 100).toFixed(1)}% (${threshold.toFixed(4)})` : "Threshold --";
+        el.metricLatency.textContent = Number.isFinite(latency) ? `${latency.toFixed(2)} ms` : "--";
+        el.metricVariant.textContent = `Variant ${data.variant || state.variant}`;
+
+        el.metricContours.textContent = formatCount(boxes.length, "region", "regions");
+        if (boxes.length > 0) {
+          const maxPeak = boxes.reduce((acc, b) => {
+            const p = Number(b.peak_score);
+            return Number.isFinite(p) && p > acc ? p : acc;
+          }, 0);
+          el.metricPeak.textContent = `Peak score ${maxPeak.toFixed(4)}`;
+        } else {
+          el.metricPeak.textContent = "No regions above threshold";
+        }
+
+        if (typeof data.heatmap_png_b64 === "string" && data.heatmap_png_b64) {
+          el.heatmapImg.src = toDataUri(data.heatmap_png_b64, "image/png");
+          el.heatmapImg.style.opacity = String(state.opacity / 100);
+          el.heatmapImg.hidden = false;
+        } else {
+          el.heatmapImg.hidden = true;
+        }
+
+        setQualityWarning(data.quality_warning);
+        renderContours(boxes);
+        updateOverlayCaption(boxes.length);
+      }
+
+      function clearContours() {
+        el.contourSvg.replaceChildren();
+        el.contourTags.replaceChildren();
+        el.regionsList.replaceChildren();
+        el.regionsStrip.hidden = true;
+      }
+
+      function normalizeBoxCoordinates(boxes, imgW, imgH) {
+        if (!Array.isArray(boxes) || boxes.length === 0 || imgW <= 0 || imgH <= 0) {
+          return [];
+        }
+        const looksNormalized = boxes.every((b) => {
+          const x = Number(b.x);
+          const y = Number(b.y);
+          const w = Number(b.w);
+          const h = Number(b.h);
+          return Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h) &&
+            x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1.001 && y + h <= 1.001;
+        }) && boxes.some((b) => {
+          return !Number.isInteger(Number(b.x)) || !Number.isInteger(Number(b.y)) ||
+            !Number.isInteger(Number(b.w)) || !Number.isInteger(Number(b.h));
+        });
+
+        return boxes.map((b, idx) => {
+          let x = Number(b.x) || 0;
+          let y = Number(b.y) || 0;
+          let w = Number(b.w) || 0;
+          let h = Number(b.h) || 0;
+          if (looksNormalized) {
+            x *= imgW;
+            y *= imgH;
+            w *= imgW;
+            h *= imgH;
+          }
+          x = Math.max(0, Math.min(imgW, x));
+          y = Math.max(0, Math.min(imgH, y));
+          w = Math.max(0, Math.min(imgW - x, w));
+          h = Math.max(0, Math.min(imgH - y, h));
+          const peak = Number(b.peak_score);
+          return {
+            index: idx + 1,
+            x,
+            y,
+            w,
+            h,
+            peak: Number.isFinite(peak) ? peak : null
+          };
+        });
+      }
+
+      function renderContours(rawBoxes) {
+        clearContours();
+        const imgW = state.naturalWidth || 1;
+        const imgH = state.naturalHeight || 1;
+        const boxes = normalizeBoxCoordinates(rawBoxes, imgW, imgH);
+
+        el.contourSvg.setAttribute("viewBox", `0 0 ${imgW} ${imgH}`);
+        el.contourSvg.setAttribute("preserveAspectRatio", "none");
+        el.contourSvg.hidden = !state.showContours || boxes.length === 0;
+        el.contourTags.hidden = !state.showContours || boxes.length === 0;
+
+        if (boxes.length === 0) {
+          return;
+        }
+
+        const svgFrag = document.createDocumentFragment();
+        const tagsFrag = document.createDocumentFragment();
+        const listFrag = document.createDocumentFragment();
+
+        for (const box of boxes) {
+          const rect = document.createElementNS(SVG_NS, "rect");
+          rect.setAttribute("x", String(box.x));
+          rect.setAttribute("y", String(box.y));
+          rect.setAttribute("width", String(box.w));
+          rect.setAttribute("height", String(box.h));
+          rect.setAttribute("fill", "rgba(229, 83, 75, 0.14)");
+          rect.setAttribute("stroke", "#e5534b");
+          rect.setAttribute("stroke-width", "2");
+          rect.setAttribute("vector-effect", "non-scaling-stroke");
+          svgFrag.appendChild(rect);
+
+          const tag = document.createElement("span");
+          tag.className = "contour-tag";
+          const leftPct = Math.min(92, (box.x / imgW) * 100);
+          const topPct = (box.y / imgH) * 100;
+          if (topPct < 10) {
+            tag.classList.add("inside");
+          }
+          tag.style.left = `${leftPct.toFixed(2)}%`;
+          tag.style.top = `${topPct.toFixed(2)}%`;
+          tag.textContent = box.peak !== null
+            ? `#${box.index} ${box.peak.toFixed(2)}`
+            : `#${box.index}`;
+          tagsFrag.appendChild(tag);
+
+          const li = document.createElement("li");
+          li.className = "region-chip";
+          const idSpan = document.createElement("span");
+          idSpan.className = "region-chip-id";
+          idSpan.textContent = `#${box.index}`;
+          const coordSpan = document.createElement("span");
+          coordSpan.className = "region-chip-coord";
+          coordSpan.textContent = `(${Math.round(box.x)}, ${Math.round(box.y)}) ${Math.round(box.w)}x${Math.round(box.h)}`;
+          li.appendChild(idSpan);
+          li.appendChild(coordSpan);
+          if (box.peak !== null) {
+            const peakSpan = document.createElement("span");
+            peakSpan.textContent = `peak ${box.peak.toFixed(3)}`;
+            li.appendChild(peakSpan);
+          }
+          listFrag.appendChild(li);
+        }
+
+        el.contourSvg.appendChild(svgFrag);
+        el.contourTags.appendChild(tagsFrag);
+        el.regionsList.appendChild(listFrag);
+        el.regionsStrip.hidden = false;
+      }
+
+      function updateOverlayCaption(boxCount) {
+        const countText = typeof boxCount === "number"
+          ? ` / ${state.showContours ? formatCount(boxCount, "contour", "contours") : "contours hidden"}`
+          : "";
+        el.overlayCaption.textContent = `Opacity ${state.opacity}%${countText}`;
+      }
+
+      async function runInspection() {
+        if (!state.currentBlob) return;
+
+        if (state.inspectController) {
+          state.inspectController.abort();
+        }
+        const controller = new AbortController();
+        state.inspectController = controller;
+        const seq = ++state.inspectSeq;
+
+        clearError();
+        setInspectingState();
+
+        const formData = new FormData();
+        formData.append("file", state.currentBlob, state.currentName || "part.png");
+        formData.append("variant", state.variant);
+
+        try {
+          const response = await fetch("/inspect", {
+            method: "POST",
+            body: formData,
+            signal: controller.signal
+          });
+
+          let payload = null;
+          try {
+            payload = await response.json();
+          } catch (_) {
+            payload = null;
+          }
+
+          if (seq !== state.inspectSeq) return;
+
+          if (!response.ok) {
+            el.stageSection.setAttribute("aria-busy", "false");
+            el.rerunBtn.disabled = false;
+            el.verdictBadge.className = "verdict-badge defect";
+            el.verdictDot.className = "status-dot degraded";
+            el.verdictText.textContent = "ERROR";
+            el.verdictSub.textContent = `HTTP ${response.status}`;
+
+            const detail = extractErrorDetail(payload, `Server returned HTTP ${response.status}.`);
+            let recovery = "Verify the uploaded image and try again.";
+            if (response.status === 422) {
+              recovery = "Use a valid PNG, JPEG, or WebP image up to 10 MB and within pixel bounds, or switch to a loaded variant.";
+            } else if (response.status === 503) {
+              recovery = "The inspection service is not ready. Verify ONNX artifacts on disk and reload the server.";
+            }
+            showError("Inspection request rejected", `${detail} ${recovery}`, runInspection);
+            return;
+          }
+
+          renderInspectionResult(payload);
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          if (seq !== state.inspectSeq) return;
+
+          el.stageSection.setAttribute("aria-busy", "false");
+          el.rerunBtn.disabled = false;
+          el.verdictBadge.className = "verdict-badge defect";
+          el.verdictDot.className = "status-dot degraded";
+          el.verdictText.textContent = "OFFLINE";
+          el.verdictSub.textContent = "Request did not reach API";
+
+          showError(
+            "Unable to reach inspection service",
+            "The network request to /inspect failed. Confirm that the DefectOps server is running and retry.",
+            runInspection
+          );
+        }
+      }
+
+      function validateClientFile(file) {
+        if (!file) {
+          return { ok: false, title: "No file selected", message: "Select a PNG, JPEG, or WebP part image to inspect." };
+        }
+        if (file.size === 0) {
+          return { ok: false, title: "Empty file", message: "The selected file is 0 bytes. Choose a valid PNG, JPEG, or WebP image." };
+        }
+        if (file.size > MAX_UPLOAD_BYTES) {
+          return {
+            ok: false,
+            title: "File exceeds 10 MB limit",
+            message: `Selected file is ${formatBytes(file.size)}. Resize or compress the image to 10 MB or less and try again.`
+          };
+        }
+        const nameLower = (file.name || "").toLowerCase();
+        const dotIdx = nameLower.lastIndexOf(".");
+        const ext = dotIdx >= 0 ? nameLower.slice(dotIdx) : "";
+        const mimeOk = file.type ? ALLOWED_MIMES.has(file.type) : false;
+        const extOk = ALLOWED_EXTS.has(ext);
+        if (!mimeOk && !extOk) {
+          return {
+            ok: false,
+            title: "Unsupported image format",
+            message: `File "${file.name || "unknown"}" is not a supported image type. Upload a PNG, JPEG, or WebP file.`
+          };
+        }
+        return { ok: true };
+      }
+
+      function handleFileSelection(file) {
+        const check = validateClientFile(file);
+        if (!check.ok) {
+          showError(check.title, check.message, null);
+          return;
+        }
+        clearError();
+        setLoadedImage(file, file.name || "uploaded_part.png", "Uploaded file", null);
+        runInspection();
+      }
+
+      function updateSampleSelection() {
+        const buttons = el.samplesList.querySelectorAll(".sample-item");
+        for (const btn of buttons) {
+          const active = btn.dataset.sampleId === state.currentSampleId;
+          btn.setAttribute("aria-pressed", active ? "true" : "false");
+        }
+      }
+
+      function renderSamples(samples) {
+        state.samples = Array.isArray(samples) ? samples : [];
+        el.samplesCount.textContent = formatCount(state.samples.length, "sample", "samples");
+        el.samplesList.replaceChildren();
+
+        if (state.samples.length === 0) {
+          const msg = document.createElement("p");
+          msg.className = "stage-empty-sub";
+          msg.textContent = "No preloaded factory samples available.";
+          el.samplesList.appendChild(msg);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const sample of state.samples) {
+          const isDefect = sample.label === 1 || sample.label === true || sample.label === "defect" ||
+            (typeof sample.defect_type === "string" && sample.defect_type !== "normal");
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sample-item";
+          btn.dataset.sampleId = sample.sample_id;
+          btn.setAttribute("aria-pressed", sample.sample_id === state.currentSampleId ? "true" : "false");
+
+          const img = document.createElement("img");
+          img.className = "sample-thumb";
+          img.src = toDataUri(sample.image_png_b64, "image/png");
+          img.alt = "";
+          img.setAttribute("aria-hidden", "true");
+
+          const info = document.createElement("span");
+          info.className = "sample-info";
+
+          const title = document.createElement("span");
+          title.className = "sample-name";
+          title.textContent = formatCategory(sample.category);
+
+          const detail = document.createElement("span");
+          detail.className = "sample-detail";
+          detail.textContent = `${sample.sample_id} / ${formatDefectType(sample.defect_type)}`;
+          detail.title = `${sample.sample_id} / ${formatDefectType(sample.defect_type)}`;
+
+          info.appendChild(title);
+          info.appendChild(detail);
+
+          const tag = document.createElement("span");
+          tag.className = `sample-tag ${isDefect ? "defect" : "normal"}`;
+          tag.textContent = isDefect ? "Defect" : "Normal";
+
+          btn.appendChild(img);
+          btn.appendChild(info);
+          btn.appendChild(tag);
+
+          btn.addEventListener("click", function () {
+            try {
+              const blob = base64ToBlob(sample.image_png_b64, "image/png");
+              const filename = `${sample.sample_id || "sample"}.png`;
+              clearError();
+              setLoadedImage(blob, filename, `Sample / ${formatCategory(sample.category)}`, sample.sample_id);
+              runInspection();
+            } catch (_) {
+              showError(
+                "Sample decode failed",
+                `Could not decode sample "${sample.sample_id}". Reload the page or upload a local image.`,
+                null
+              );
+            }
+          });
+
+          frag.appendChild(btn);
+        }
+
+        el.samplesList.appendChild(frag);
+      }
+
+      function renderParetoTable() {
+        el.paretoTbody.replaceChildren();
+        if (!Array.isArray(state.evalRows) || state.evalRows.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 6;
+          td.className = "table-empty";
+          td.textContent = "Benchmark telemetry unavailable.";
+          tr.appendChild(td);
+          el.paretoTbody.appendChild(tr);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const row of state.evalRows) {
+          const tr = document.createElement("tr");
+          const isCurrent = row.variant === state.variant;
+          if (isCurrent) {
+            tr.className = "active-row";
+          }
+
+          const tdVariant = document.createElement("td");
+          const vWrap = document.createElement("span");
+          vWrap.className = "variant-cell";
+          if (isCurrent) {
+            const dot = document.createElement("span");
+            dot.className = "active-marker";
+            dot.setAttribute("aria-hidden", "true");
+            vWrap.appendChild(dot);
+          }
+          const vName = document.createElement("span");
+          vName.textContent = String(row.variant || "--");
+          vWrap.appendChild(vName);
+          tdVariant.appendChild(vWrap);
+
+          const tdSize = document.createElement("td");
+          tdSize.className = "num";
+          tdSize.textContent = Number.isFinite(Number(row.model_size_mb)) ? Number(row.model_size_mb).toFixed(2) : "--";
+
+          const tdP50 = document.createElement("td");
+          tdP50.className = "num";
+          tdP50.textContent = Number.isFinite(Number(row.p50_ms)) ? Number(row.p50_ms).toFixed(2) : "--";
+
+          const tdP95 = document.createElement("td");
+          tdP95.className = "num";
+          tdP95.textContent = Number.isFinite(Number(row.p95_ms)) ? Number(row.p95_ms).toFixed(2) : "--";
+
+          const tdFps = document.createElement("td");
+          tdFps.className = "num";
+          tdFps.textContent = Number.isFinite(Number(row.fps)) ? Number(row.fps).toFixed(1) : "--";
+
+          const tdHash = document.createElement("td");
+          tdHash.className = "num";
+          const code = document.createElement("code");
+          code.className = "hash-code";
+          code.textContent = shortHash(row.onnx_sha256);
+          if (row.onnx_sha256) {
+            code.title = row.onnx_sha256;
+          }
+          tdHash.appendChild(code);
+
+          tr.appendChild(tdVariant);
+          tr.appendChild(tdSize);
+          tr.appendChild(tdP50);
+          tr.appendChild(tdP95);
+          tr.appendChild(tdFps);
+          tr.appendChild(tdHash);
+          frag.appendChild(tr);
+        }
+
+        el.paretoTbody.appendChild(frag);
+      }
+
+      function renderArtifactDigests(hashes) {
+        el.artifactDigests.replaceChildren();
+        const entries = hashes && typeof hashes === "object" ? Object.entries(hashes) : [];
+        if (entries.length === 0) {
+          const row = document.createElement("div");
+          row.className = "digest-row";
+          const dt = document.createElement("dt");
+          dt.textContent = "Artifacts";
+          const dd = document.createElement("dd");
+          dd.textContent = "None loaded";
+          row.appendChild(dt);
+          row.appendChild(dd);
+          el.artifactDigests.appendChild(row);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const [name, digest] of entries) {
+          const row = document.createElement("div");
+          row.className = "digest-row";
+          const dt = document.createElement("dt");
+          dt.textContent = name;
+          const dd = document.createElement("dd");
+          dd.textContent = shortHash(digest);
+          dd.title = String(digest || "");
+          row.appendChild(dt);
+          row.appendChild(dd);
+          frag.appendChild(row);
+        }
+        el.artifactDigests.appendChild(frag);
+      }
+
+      async function loadHealth() {
+        try {
+          const res = await fetch("/health");
+          const data = await res.json();
+          const ready = Boolean(data && data.ready);
+          const version = data && data.version ? `v${data.version}` : "";
+          const device = data && data.device ? String(data.device).toUpperCase() : "CPU";
+
+          el.healthDot.className = `status-dot ${ready ? "ready" : "degraded"}`;
+          el.healthText.textContent = ready
+            ? `Ready / ${device}${version ? ` / ${version}` : ""}`
+            : `Degraded / ${device}`;
+          el.artifactsDevice.textContent = device;
+
+          if (Array.isArray(data.loaded_variants) && data.loaded_variants.length > 0) {
+            state.loadedVariants = new Set(data.loaded_variants);
+          } else {
+            state.loadedVariants = new Set();
+          }
+
+          if (data.default_variant && (state.loadedVariants.size === 0 || state.loadedVariants.has(data.default_variant))) {
+            state.variant = data.default_variant;
+          } else if (state.loadedVariants.size > 0 && !state.loadedVariants.has(state.variant)) {
+            state.variant = Array.from(state.loadedVariants)[0];
+          }
+          updateVariantButtons();
+          renderArtifactDigests(data.artifact_hashes);
+
+          if (!ready) {
+            showError(
+              "Inspection service degraded",
+              "Model artifacts are not loaded or failed startup verification. Check artifacts/serve and reload the server.",
+              bootstrap
+            );
+          }
+        } catch (_) {
+          el.healthDot.className = "status-dot degraded";
+          el.healthText.textContent = "Offline";
+          el.artifactsDevice.textContent = "Offline";
+          renderArtifactDigests({});
+          showError(
+            "Service unreachable",
+            "Could not connect to GET /health. Confirm that the DefectOps server is running and retry.",
+            bootstrap
+          );
+        }
+      }
+
+      async function loadSamples() {
+        try {
+          const res = await fetch("/samples");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          renderSamples(data && data.samples ? data.samples : []);
+        } catch (_) {
+          el.samplesCount.textContent = "Unavailable";
+          el.samplesList.replaceChildren();
+          const msg = document.createElement("p");
+          msg.className = "stage-empty-sub";
+          msg.textContent = "Could not load factory samples. Upload a local image instead.";
+          el.samplesList.appendChild(msg);
+        }
+      }
+
+      async function loadEval() {
+        try {
+          const res = await fetch("/eval");
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const summary = data && data.eval_summary ? data.eval_summary : {};
+          const rows = Array.isArray(summary.rows) ? summary.rows : [];
+          state.evalRows = rows;
+
+          const hwTag = summary.hardware_tag || (rows[0] && rows[0].hardware_tag) || "Hardware unspecified";
+          el.evalHwMeta.textContent = hwTag;
+          el.evalHwMeta.title = hwTag;
+          if (data && data.eval_sha256) {
+            el.evalHashMeta.textContent = `eval ${shortHash(data.eval_sha256)}`;
+            el.evalHashMeta.title = `eval_sha256: ${data.eval_sha256}`;
+          }
+          renderParetoTable();
+        } catch (_) {
+          state.evalRows = [];
+          el.evalHwMeta.textContent = "Unavailable";
+          el.evalHashMeta.textContent = "";
+          renderParetoTable();
+        }
+      }
+
+      async function bootstrap() {
+        clearError();
+        await Promise.all([loadHealth(), loadSamples(), loadEval()]);
+      }
+
+      // Event wiring
+      for (const btn of el.variantButtons) {
+        btn.addEventListener("click", function () {
+          selectVariant(btn.dataset.variant);
+        });
+      }
+
+      el.opacitySlider.addEventListener("input", function () {
+        const val = Number(el.opacitySlider.value);
+        state.opacity = Number.isFinite(val) ? Math.max(0, Math.min(100, val)) : 65;
+        el.opacityOutput.textContent = `${state.opacity}%`;
+        el.opacitySlider.setAttribute("aria-valuenow", String(state.opacity));
+        el.opacitySlider.setAttribute("aria-valuetext", `${state.opacity}%`);
+        el.heatmapImg.style.opacity = String(state.opacity / 100);
+        updateOverlayCaption(state.lastResult && Array.isArray(state.lastResult.defect_boxes) ? state.lastResult.defect_boxes.length : undefined);
+      });
+
+      el.contoursToggle.addEventListener("change", function () {
+        state.showContours = Boolean(el.contoursToggle.checked);
+        const hasBoxes = Boolean(state.lastResult && Array.isArray(state.lastResult.defect_boxes) && state.lastResult.defect_boxes.length > 0);
+        el.contourSvg.hidden = !state.showContours || !hasBoxes;
+        el.contourTags.hidden = !state.showContours || !hasBoxes;
+        updateOverlayCaption(state.lastResult && Array.isArray(state.lastResult.defect_boxes) ? state.lastResult.defect_boxes.length : undefined);
+      });
+
+      el.browseBtn.addEventListener("click", function () {
+        el.fileInput.click();
+      });
+
+      el.fileInput.addEventListener("change", function () {
+        const file = el.fileInput.files && el.fileInput.files[0];
+        if (file) {
+          handleFileSelection(file);
+        }
+        el.fileInput.value = "";
+      });
+
+      el.rerunBtn.addEventListener("click", function () {
+        runInspection();
+      });
+
+      el.errorDismissBtn.addEventListener("click", clearError);
+      el.errorRetryBtn.addEventListener("click", function () {
+        if (typeof state.lastRetryAction === "function") {
+          state.lastRetryAction();
+        }
+      });
+
+      let dragDepth = 0;
+      el.dropzone.addEventListener("dragenter", function (ev) {
+        ev.preventDefault();
+        dragDepth += 1;
+        el.dropzone.classList.add("drag-over");
+      });
+
+      el.dropzone.addEventListener("dragover", function (ev) {
+        ev.preventDefault();
+        if (ev.dataTransfer) {
+          ev.dataTransfer.dropEffect = "copy";
+        }
+      });
+
+      el.dropzone.addEventListener("dragleave", function (ev) {
+        ev.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          el.dropzone.classList.remove("drag-over");
+        }
+      });
+
+      el.dropzone.addEventListener("drop", function (ev) {
+        ev.preventDefault();
+        dragDepth = 0;
+        el.dropzone.classList.remove("drag-over");
+        const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (file) {
+          handleFileSelection(file);
+        }
+      });
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>

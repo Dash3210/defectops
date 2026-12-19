@@ -198,9 +198,11 @@ def test_cli_ood_grid_renders_png(
         assert img.height > 64 * 6
 
 
-def test_cli_serve_stub_exits_2() -> None:
+def test_phase_todo_p6_docker_exits_2() -> None:
+    from defectops._phase import todo
+
     with pytest.raises(SystemExit) as exc_info:
-        main(["serve"])
+        todo("P6", "docker")
     assert exc_info.value.code == 2
 
 

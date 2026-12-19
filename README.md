@@ -2,7 +2,7 @@
 
 Industrial surface-defect anomaly detection and MLOps pipeline.
 
-DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P4**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), a deterministic factory OOD corruption suite (`ood-grid`), a ResNet-18 PatchCore baseline with split-isolated isotonic calibration, pre-registered evaluation gates (`eval`), mutation-precondition negative gate controls (`gate-negative`), a frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter head with pure-NumPy SAHI overlapping tiling, a CU-guarded synthetic-anomaly training pipeline (`train` and `notebooks/colab_train_dinov2.ipynb`), and a compact UIB student distillation, parity-verified ONNX opset-17 export, FP16/`cal`-only static QDQ INT8 quantization, and hardware-tagged Pareto benchmarking suite (`export`, `bench`, and `notebooks/colab_distill_quantize.ipynb`).
+DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P5**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), a deterministic factory OOD corruption suite (`ood-grid`), a ResNet-18 PatchCore baseline with split-isolated isotonic calibration, pre-registered evaluation gates (`eval`), mutation-precondition negative gate controls (`gate-negative`), a frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter head with pure-NumPy SAHI overlapping tiling, a CU-guarded synthetic-anomaly training pipeline (`train` and `notebooks/colab_train_dinov2.ipynb`), a compact UIB student distillation, parity-verified ONNX opset-17 export, FP16/`cal`-only static QDQ INT8 quantization, and hardware-tagged Pareto benchmarking suite (`export`, `bench`, and `notebooks/colab_distill_quantize.ipynb`), and a PyTorch-free FastAPI + ONNX Runtime CPU inference service with a zero-CDN `/masterui` optical inspection workbench (`serve`).
 
 ## Phase Status
 
@@ -13,7 +13,7 @@ DefectOps is built incrementally across phases (`P0`–`P7`). This repository cu
 | **P2** | ResNet-18 PatchCore baseline, split-isolated isotonic calibration, evaluation suite (`eval`), and negative-gate verification (`gate-negative`) | Complete |
 | **P3** | Frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI tiling, CU-guarded training runner (`train`), and Colab notebook (`notebooks/colab_train_dinov2.ipynb`) under `<= 250` CU cap | Complete |
 | **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Complete |
-| **P5** | FastAPI + ONNX Runtime inference service (`serve`) | Planned |
+| **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Complete |
 | **P6** | Container packaging (`docker`) and deployment workflows | Planned |
 | **P7** | Monitoring, drift checks, and release hardening | Planned |
 
@@ -56,7 +56,7 @@ make install-cuda TORCH_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu121
 > - On Linux/macOS, it defaults to `PYTHON=python3` and `PY=.venv/bin/python`.
 > - Override either interpreter on any platform if needed, e.g. `make install PYTHON=C:/Path/To/python.exe`.
 
-### 2. Run the Smoke Check, Data/Eval Utilities, Training, Export/Bench, and Quality Gate
+### 2. Run the Smoke Check, Data/Eval Utilities, Training, Export/Bench, Serving, and Quality Gate
 
 ```bash
 make smoke
@@ -67,10 +67,11 @@ make gate-negative
 .venv/Scripts/python.exe -m defectops train --preflight-only --json
 .venv/Scripts/python.exe -m defectops export --json
 make bench
+make serve
 make check
 ```
 
-`make check` runs `lint` (`ruff`), `typecheck` (`mypy`), `test` (`pytest --cov`), and `fixture-integrity`.
+`make check` runs `lint` (`ruff`), `typecheck` (`mypy`), `test` (`pytest --cov`), and `fixture-integrity`. `make serve` starts the FastAPI + ONNX Runtime server on `http://127.0.0.1:8000` with `--auto-prepare` (bootstrapping default FP32/FP16/INT8 ONNX artifacts and `serve_manifest.json` into `artifacts/serve/` if missing).
 
 ### 3. Colab GPU Training & Distillation Notebooks (Phases P3–P4)
 
@@ -82,8 +83,8 @@ make check
 | Target | Description |
 |--------|-------------|
 | `make help` | List available targets |
-| `make install` | Create `.venv` (if missing) and install `defectops[dev,train,export]` |
-| `make install-cuda` | Create `.venv`, install CUDA `torch`/`torchvision`, and install `defectops[dev,train,export]` |
+| `make install` | Create `.venv` (if missing) and install `defectops[dev,train,export,serve]` |
+| `make install-cuda` | Create `.venv`, install CUDA `torch`/`torchvision`, and install `defectops[dev,train,export,serve]` |
 | `make smoke` | Run 1-epoch PyTorch smoke training and emit JSON result |
 | `make fetch` | Download and SHA-256-verify MVTec AD and VisA archives using pinned checksums in `src/defectops/data/manifest.json` (verifies existing archives idempotently; fails closed on unpinned custom entries) |
 | `make split` | Build deterministic zero-leakage fixture splits and emit `SplitManifest` JSON |
@@ -91,19 +92,20 @@ make check
 | `make eval` | Run zero-leakage ResNet-18 PatchCore evaluation across Clean and OOD regimes with pre-registered gate verification |
 | `make gate-negative` | Run the three mutation-precondition negative controls verifying that degraded runs are rejected by the gate |
 | `make bench` | Export FP32/FP16/INT8 ONNX artifacts and run the hardware-tagged Pareto latency, size, and RSS benchmark |
+| `make serve` | Start the PyTorch-free FastAPI + ONNX Runtime inference server and `/masterui` workbench UI (`--auto-prepare`) |
 | `make test` | Run `pytest` with terminal coverage report (`>= 85%` required) |
 | `make lint` | Run `ruff check src tests` |
 | `make typecheck` | Run `mypy` across `src/` and `tests/` |
 | `make fixture-integrity` | Verify `tests/fixtures/manifest.json` integrity |
 | `make check` | Run `lint`, `typecheck`, `test`, and `fixture-integrity` |
 | `make clean` | Remove cache, build, and coverage artifacts (preserves `.venv`) |
-| `make serve`, `make docker` | Phase-gated stubs (`serve` P5, `docker` P6; exit code `2` with target phase message) |
+| `make docker` | Phase-gated stub (`P6`; exits with code `2` and target phase message) |
 
 ## CLI Reference
 
 Run via `.venv/Scripts/python.exe -m defectops` (Windows), `.venv/bin/python -m defectops` (Linux/macOS), or the installed `defectops` console script.
 
-### Implemented in P0–P4
+### Implemented in P0–P5
 
 | Command | Description |
 |---------|-------------|
@@ -118,13 +120,39 @@ Run via `.venv/Scripts/python.exe -m defectops` (Windows), `.venv/bin/python -m 
 | `defectops train [OPTIONS]` | Train the DINOv2 multi-scale anomaly adapter on normal-only splits with deterministic synthetic defects and a mandatory Epoch-1 CU pre-flight guard (`--category`, `--epochs`, `--batch-size`, `--image-size`, `--seed`, `--backbone-mode`, `--device`, `--hardware`, `--checkpoint-dir`, `--preflight-only`, `--json`) |
 | `defectops export [OPTIONS]` | Export `StudentDefectNet` (fresh or via `--checkpoint`) to parity-verified ONNX opset-17 FP32, plus FP16 and strictly `cal`-calibrated static QDQ INT8 artifacts unless `--skip-quantize` is set (`--output-dir`, `--image-size`, `--seed`, `--base-channels`, `--checkpoint`, `--skip-quantize`, `--json`) |
 | `defectops bench [OPTIONS]` | Export FP32/FP16/INT8 ONNX student variants and run the hardware-tagged Pareto latency, throughput, size, and peak RSS benchmark (`--output-dir`, `--warmup`, `--runs`, `--image-size`, `--seed`, `--json`) |
+| `defectops serve [OPTIONS]` | Start the PyTorch-free FastAPI + ONNX Runtime CPU inference service and zero-CDN `/masterui` inspection workbench (`--host`, `--port`, `--artifacts-dir`, `--default-variant`, `--auto-prepare`, `--prepare-only`) |
 
-### Phase-Gated Stubs
+## Inference Service & `/masterui` Inspection Workbench (Phase P5)
 
-The following subcommand exits with code `2` and prints its target roadmap phase until implemented:
+Start the service locally (auto-preparing default `student_fp32`, `student_fp16`, and `student_int8` ONNX artifacts into `artifacts/serve/` when missing):
 
-- `defectops serve` (P5)
+```bash
+make serve
+```
+
+Or prepare artifacts without starting Uvicorn:
+
+```bash
+defectops serve --prepare-only --artifacts-dir artifacts/serve
+```
+
+### HTTP API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | `GET` | Zero-CDN `/masterui` Operate optical inspection workbench (`src/defectops/static/index.html`) for drag-and-drop image upload, fixture sample presets, variant switching (`student_int8` / `student_fp16` / `student_fp32`), heatmap overlay opacity control, defect bounding-box inspection, and live Pareto telemetry |
+| `/health` | `GET` | Liveness status (`ok` or `degraded`), package version, `cpu` device, readiness flag, default/loaded variants, and verified ONNX SHA-256 digests |
+| `/ready` | `GET` | Readiness probe returning `200` with loaded variants and calibrated decision threshold, or `503` when artifacts are missing or failed verification |
+| `/inspect` | `POST` | Multipart image inspection (`file` + optional `variant` form field) enforcing a 10 MB streaming upload cap, PNG/JPEG/WEBP magic-byte validation, and pixel-count decompression-bomb checks; returns `is_defect`, `anomaly_score`, `threshold`, `confidence_calibrated`, `variant`, `latency_ms`, `defect_boxes`, `heatmap_png_b64`, and `quality_warning` |
+| `/eval` | `GET` | Verified Pareto benchmark summary (`eval_summary`) and its canonical `eval_sha256` digest (`503` when not ready) |
+| `/samples` | `GET` | Built-in deterministic normal and defective fixture samples (`pcb_micro`, `metal_nut`, `tile_surface`) encoded as PNG base64 for one-click workbench testing |
+| `/metrics` | `GET` | Prometheus text exposition (`defectops_inspections_total`, `defectops_defect_rate`, `defectops_inspection_latency_seconds`, `defectops_eval_metric`) with cardinality bounded strictly to manifest-loaded variants and `{normal, defect}` outcomes |
+| `/reload` | `POST` | Atomic manifest and ONNX artifact hot-reload gated by `DEFECTOPS_RELOAD_TOKEN` |
+
+### Hot-Reload Security (`DEFECTOPS_RELOAD_TOKEN`)
+
+`POST /reload` is fail-closed: when `DEFECTOPS_RELOAD_TOKEN` is unset or blank, the endpoint returns `503`. Set `DEFECTOPS_RELOAD_TOKEN` in the server environment and authenticate reload requests with either `Authorization: Bearer <token>` or `X-Reload-Token: <token>` (verified with constant-time `hmac.compare_digest`). Rejected manifests or corrupted ONNX files return `422` without modifying active inference state.
 
 ## Architecture Decisions
 
-Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, cross-platform Make conventions, fail-closed dataset ingestion, zero-leakage splitting, deterministic OOD corruptions, the ResNet-18 PatchCore baseline, validation-only isotonic PAVA calibration, pre-registered evaluation gates, frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI overlapping tiling, the CU-guarded synthetic-anomaly training objective, the compact UIB student family, ONNX opset-17 export with FP16/`cal`-only static QDQ INT8 PTQ and collapse auditing, and the hardware-tagged Pareto benchmarker (`ADR-001`–`ADR-017`) — are documented in [docs/decisions.md](docs/decisions.md).
+Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, cross-platform Make conventions, fail-closed dataset ingestion, zero-leakage splitting, deterministic OOD corruptions, the ResNet-18 PatchCore baseline, validation-only isotonic PAVA calibration, pre-registered evaluation gates, frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI overlapping tiling, the CU-guarded synthetic-anomaly training objective, the compact UIB student family, ONNX opset-17 export with FP16/`cal`-only static QDQ INT8 PTQ and collapse auditing, the hardware-tagged Pareto benchmarker, and the PyTorch-free FastAPI + ONNX Runtime CPU service with zero-CDN `/masterui` workbench (`ADR-001`–`ADR-018`) — are documented in [docs/decisions.md](docs/decisions.md).

@@ -14,7 +14,7 @@ TORCH_CUDA_INDEX_URL ?= https://download.pytorch.org/whl/cu124
 .PHONY: help install install-cuda fetch split ood-grid eval gate-negative bench smoke test lint typecheck fixture-integrity check serve docker clean
 
 help:
-	@"$(PYTHON)" -c "lines = ['DefectOps Makefile targets:', '  install            Create .venv and install defectops[dev,train,export] (set TORCH_INDEX_URL to override PyTorch wheel index)', '  install-cuda       Create .venv, install CUDA PyTorch from TORCH_CUDA_INDEX_URL, and install defectops[dev,train,export]', '  smoke              Run 1-epoch PyTorch smoke training check (--json)', '  fetch              Download and SHA-256-verify datasets from the manifest', '  split              Build deterministic zero-leakage fixture splits (--json)', '  ood-grid           Render deterministic OOD corruption contact-sheet PNG', '  eval               Run zero-leakage PatchCore evaluation suite and gate check', '  gate-negative      Run mutation-precondition negative controls against the eval gate', '  bench              Run hardware-tagged ONNX FP32/FP16/INT8 Pareto benchmark', '  test               Run pytest with coverage report', '  lint               Run ruff lint checks on src/ and tests/', '  typecheck          Run mypy static type checks', '  fixture-integrity  Run fixture manifest integrity tests', '  check              Run lint, typecheck, test, and fixture-integrity', '  clean              Remove build, cache, and coverage artifacts (keeps .venv)', '  serve              [P5 stub] Start inference server', '  docker             [P6 stub] Build container image']; print('\n'.join(lines))"
+	@"$(PYTHON)" -c "lines = ['DefectOps Makefile targets:', '  install            Create .venv and install defectops[dev,train,export,serve] (set TORCH_INDEX_URL to override PyTorch wheel index)', '  install-cuda       Create .venv, install CUDA PyTorch from TORCH_CUDA_INDEX_URL, and install defectops[dev,train,export,serve]', '  smoke              Run 1-epoch PyTorch smoke training check (--json)', '  fetch              Download and SHA-256-verify datasets from the manifest', '  split              Build deterministic zero-leakage fixture splits (--json)', '  ood-grid           Render deterministic OOD corruption contact-sheet PNG', '  eval               Run zero-leakage PatchCore evaluation suite and gate check', '  gate-negative      Run mutation-precondition negative controls against the eval gate', '  bench              Run hardware-tagged ONNX FP32/FP16/INT8 Pareto benchmark', '  serve              Start FastAPI ONNX Runtime inference service and workbench UI (--auto-prepare)', '  test               Run pytest with coverage report', '  lint               Run ruff lint checks on src/ and tests/', '  typecheck          Run mypy static type checks', '  fixture-integrity  Run fixture manifest integrity tests', '  check              Run lint, typecheck, test, and fixture-integrity', '  clean              Remove build, cache, and coverage artifacts (keeps .venv)', '  docker             [P6 stub] Build container image']; print('\n'.join(lines))"
 
 install:
 	"$(PYTHON)" -c "import sys; assert sys.version_info >= (3, 10), 'Python >= 3.10 is required'"
@@ -24,7 +24,7 @@ ifneq ($(strip $(TORCH_INDEX_URL)),)
 	"$(PY)" -m pip uninstall -y torch torchvision
 	"$(PY)" -m pip install torch torchvision --index-url "$(TORCH_INDEX_URL)"
 endif
-	"$(PY)" -m pip install -e ".[dev,train,export]"
+	"$(PY)" -m pip install -e ".[dev,train,export,serve]"
 
 install-cuda:
 	"$(PYTHON)" -c "import sys; assert sys.version_info >= (3, 10), 'Python >= 3.10 is required'"
@@ -32,7 +32,7 @@ install-cuda:
 	"$(PY)" -m pip install --upgrade pip setuptools
 	"$(PY)" -m pip uninstall -y torch torchvision
 	"$(PY)" -m pip install torch torchvision --index-url "$(TORCH_CUDA_INDEX_URL)"
-	"$(PY)" -m pip install -e ".[dev,train,export]"
+	"$(PY)" -m pip install -e ".[dev,train,export,serve]"
 
 smoke:
 	"$(PY)" -m defectops smoke --json
@@ -70,7 +70,7 @@ bench:
 	"$(PY)" -m defectops bench
 
 serve:
-	"$(PY)" -m defectops serve
+	"$(PY)" -m defectops serve --auto-prepare
 
 docker:
 	"$(PY)" -c "from defectops._phase import todo; todo('P6', 'docker')"

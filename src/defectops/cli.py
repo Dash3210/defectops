@@ -18,9 +18,7 @@ _HARDWARE_CHOICES: tuple[str, ...] = (
     "colab_l4",
     "colab_a100",
 )
-_PHASE_STUBS: dict[str, str] = {
-    "serve": "P5",
-}
+_PHASE_STUBS: dict[str, str] = {}
 _CAL_SPLIT_SCHEDULE: tuple[tuple[int, int], ...] = ((0, 0), (1, 0), (2, 1), (3, 1))
 
 
@@ -394,6 +392,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit the ParetoBenchmarkReport payload as formatted JSON.",
     )
 
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Run the PyTorch-free FastAPI ONNX Runtime inference service and workbench UI.",
+    )
+    serve_parser.add_argument(
+        "--host",
+        type=str,
+        default="127.0.0.1",
+        help="Host interface to bind the Uvicorn server.",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help="TCP port to bind the Uvicorn server.",
+    )
+    serve_parser.add_argument(
+        "--artifacts-dir",
+        type=Path,
+        default=Path("artifacts/serve"),
+        help="Directory containing serve_manifest.json and exported ONNX artifacts.",
+    )
+    serve_parser.add_argument(
+        "--default-variant",
+        type=str,
+        default="student_int8",
+        help="Default ONNX model variant used by POST /inspect when omitted.",
+    )
+    serve_parser.add_argument(
+        "--auto-prepare",
+        action="store_true",
+        help="Export default ONNX artifacts and manifest if missing before starting Uvicorn.",
+    )
+    serve_parser.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="Prepare default serving artifacts into --artifacts-dir and print manifest path.",
+    )
+
     for cmd, phase in _PHASE_STUBS.items():
         subparsers.add_parser(cmd, help=f"[Phase {phase} stub] Not yet implemented.")
 
@@ -711,6 +748,32 @@ def _run_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_serve(args: argparse.Namespace) -> int:
+    """Execute the ``serve`` subcommand with lazy serving imports."""
+    from defectops.serve import (
+        ServeConfig,
+        prepare_default_serve_artifacts,
+        run_server,
+    )
+
+    config = ServeConfig(
+        artifacts_dir=args.artifacts_dir,
+        default_variant=args.default_variant,
+    )
+    if args.prepare_only:
+        manifest_path = prepare_default_serve_artifacts(config.artifacts_dir)
+        print(str(manifest_path))
+        return 0
+
+    run_server(
+        config,
+        host=args.host,
+        port=args.port,
+        auto_prepare=args.auto_prepare,
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the DefectOps CLI and return a process exit code."""
     parser = build_parser()
@@ -739,6 +802,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_export(args)
     if args.command == "bench":
         return _run_bench(args)
+    if args.command == "serve":
+        return _run_serve(args)
 
     phase = _PHASE_STUBS[args.command]
     todo(phase, args.command)
