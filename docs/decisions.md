@@ -519,9 +519,9 @@ Implement `.github/workflows/ci.yml` on `ubuntu-latest` with least-privilege per
 - **`gate-negative`:** Runs the mutation-precondition negative controls (`defectops gate-negative`) to verify that degraded runs cannot pass the gate.
 - **`docker-smoke`:** Builds `defectops:local`, confirms the runtime container executes as non-root `UID 10001` without PyTorch installed, and probes live HTTP endpoints.
 
-Separating these four jobs is designed to let a deliberate Failing-Gate PR on branch `demo/failing-eval-gate`, to be opened once `main` CI is active, display green `check` alongside red `eval-gate` directly in GitHub PR Checks. That PR does not exist yet.
+Separating these four jobs lets the live deliberate Failing-Gate PR on branch `demo/failing-eval-gate` ([#1](https://github.com/Dash3210/defectops/pull/1)) display green `check`, `gate-negative`, and `docker-smoke` alongside red `eval-gate` directly in GitHub PR Checks.
 
 ### Consequences
 
 - Every pull request enforces code quality, model evaluation gates, negative gate controls, and container runtime invariants independently under `contents: read` and SHA-pinned actions.
-- Once the planned `demo/failing-eval-gate` PR is opened against an active `main` CI, PR Checks are expected to separate green `check` from red `eval-gate`, providing concrete proof that the evaluation gate blocks model regressions.
+- Live PR Checks on [#1 (`demo/failing-eval-gate`)](https://github.com/Dash3210/defectops/pull/1) separate green code/container checks from red `eval-gate`, proving that the evaluation gate blocks model regressions.

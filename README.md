@@ -203,7 +203,7 @@ GitHub Actions runs four independent SHA-pinned, least-privilege (`contents: rea
 - `gate-negative`: mutation-precondition negative controls (`defectops gate-negative`).
 - `docker-smoke`: builds `defectops:local` and checks non-root UID, PyTorch-free runtime, and live HTTP endpoints.
 
-Separating `check` from `eval-gate` makes model-regression failures visible independently of code checks on pull requests (the deliberate Failing-Gate PR from `demo/failing-eval-gate` has not been opened yet; its link will be added here once `main` CI is green).
+Separating `check` from `eval-gate` makes model-regression failures visible independently of code checks on pull requests — see the live deliberate Failing-Gate PR: [#1 (`demo/failing-eval-gate`)](https://github.com/Dash3210/defectops/pull/1) (green `check`, `gate-negative`, and `docker-smoke` alongside red `eval-gate`).
 
 ## Architecture Decisions
 
