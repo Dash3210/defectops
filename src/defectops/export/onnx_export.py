@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import onnx
 import onnxruntime as ort
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -207,6 +206,7 @@ def export_model_to_onnx(
     atol_val = _validate_non_bool_float(atol, "atol", min_value=0.0)
     rtol_val = _validate_non_bool_float(rtol, "rtol", min_value=0.0)
 
+    import onnx  # Lazy import so serving-only containers stay onnx-free.
     import torch  # Lazy import so module-level import stays PyTorch-free.
 
     target_path = Path(output_path)

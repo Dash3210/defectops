@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -411,8 +412,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument(
         "--artifacts-dir",
         type=Path,
-        default=Path("artifacts/serve"),
-        help="Directory containing serve_manifest.json and exported ONNX artifacts.",
+        default=None,
+        help=(
+            "Directory containing serve_manifest.json and exported ONNX artifacts "
+            "(defaults to $DEFECTOPS_ARTIFACTS_DIR or artifacts/serve)."
+        ),
     )
     serve_parser.add_argument(
         "--default-variant",
@@ -756,8 +760,14 @@ def _run_serve(args: argparse.Namespace) -> int:
         run_server,
     )
 
+    if args.artifacts_dir is not None:
+        artifacts_dir = args.artifacts_dir
+    else:
+        env_dir = os.environ.get("DEFECTOPS_ARTIFACTS_DIR", "").strip()
+        artifacts_dir = Path(env_dir) if env_dir else Path("artifacts/serve")
+
     config = ServeConfig(
-        artifacts_dir=args.artifacts_dir,
+        artifacts_dir=artifacts_dir,
         default_variant=args.default_variant,
     )
     if args.prepare_only:

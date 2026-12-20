@@ -132,11 +132,10 @@ def test_cli_integration(
     assert main(["fixtures", "--verify", "--manifest", str(out_dir / "manifest.json")]) == 0
     _ = capsys.readouterr()
 
-    from defectops._phase import todo
-
-    with pytest.raises(SystemExit) as exc_info:
-        todo("P6", "docker")
-    assert exc_info.value.code == 2
+    makefile_text = (repo_root / "Makefile").read_text(encoding="utf-8")
+    assert "docker:\n\tdocker build -t defectops:local ." in makefile_text
+    assert "todo('P6', 'docker')" not in makefile_text
+    assert "[P6 stub]" not in makefile_text
 
 
 def test_smoke_train_single_batch_updates_final_loss() -> None:

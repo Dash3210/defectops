@@ -1,8 +1,10 @@
 # DefectOps
 
+[![CI](https://github.com/Dash3210/defectops/actions/workflows/ci.yml/badge.svg)](https://github.com/Dash3210/defectops/actions/workflows/ci.yml)
+
 Industrial surface-defect anomaly detection and MLOps pipeline.
 
-DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P5**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), a deterministic factory OOD corruption suite (`ood-grid`), a ResNet-18 PatchCore baseline with split-isolated isotonic calibration, pre-registered evaluation gates (`eval`), mutation-precondition negative gate controls (`gate-negative`), a frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter head with pure-NumPy SAHI overlapping tiling, a CU-guarded synthetic-anomaly training pipeline (`train` and `notebooks/colab_train_dinov2.ipynb`), a compact UIB student distillation, parity-verified ONNX opset-17 export, FP16/`cal`-only static QDQ INT8 quantization, and hardware-tagged Pareto benchmarking suite (`export`, `bench`, and `notebooks/colab_distill_quantize.ipynb`), and a PyTorch-free FastAPI + ONNX Runtime CPU inference service with a zero-CDN `/masterui` optical inspection workbench (`serve`).
+DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P6**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), a deterministic factory OOD corruption suite (`ood-grid`), a ResNet-18 PatchCore baseline with split-isolated isotonic calibration, pre-registered evaluation gates (`eval`), mutation-precondition negative gate controls (`gate-negative`), a frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter head with pure-NumPy SAHI overlapping tiling, a CU-guarded synthetic-anomaly training pipeline (`train` and `notebooks/colab_train_dinov2.ipynb`), a compact UIB student distillation, parity-verified ONNX opset-17 export, FP16/`cal`-only static QDQ INT8 quantization, and hardware-tagged Pareto benchmarking suite (`export`, `bench`, and `notebooks/colab_distill_quantize.ipynb`), a PyTorch-free FastAPI + ONNX Runtime CPU inference service with a zero-CDN `/masterui` optical inspection workbench (`serve`), and a 3-stage digest-pinned non-root ONNX CPU container (`docker`) backed by a 4-job SHA-pinned GitHub Actions CI gate.
 
 ## Phase Status
 
@@ -14,7 +16,7 @@ DefectOps is built incrementally across phases (`P0`–`P7`). This repository cu
 | **P3** | Frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI tiling, CU-guarded training runner (`train`), and Colab notebook (`notebooks/colab_train_dinov2.ipynb`) under `<= 250` CU cap | Complete |
 | **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Complete |
 | **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Complete |
-| **P6** | Container packaging (`docker`) and deployment workflows | Planned |
+| **P6** | 3-stage digest-pinned non-root ONNX CPU container (`docker`), hash-pinned `requirements.lock`, and 4-job SHA-pinned GitHub Actions CI gate (`.github/workflows/ci.yml`) | Complete |
 | **P7** | Monitoring, drift checks, and release hardening | Planned |
 
 ## Prerequisites
@@ -22,6 +24,7 @@ DefectOps is built incrementally across phases (`P0`–`P7`). This repository cu
 - **Python:** `>= 3.10`
 - **Make:** GNU Make (tested on Windows 11 with GNU Make 4.4.1 and POSIX Linux/macOS)
 - **GPU (optional):** NVIDIA CUDA GPU (for example, local RTX 3080) via `make install-cuda`
+- **Docker (optional):** Docker Engine / Docker Desktop for `make docker`
 
 ## Quickstart
 
@@ -58,20 +61,41 @@ make install-cuda TORCH_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu121
 
 ### 2. Run the Smoke Check, Data/Eval Utilities, Training, Export/Bench, Serving, and Quality Gate
 
+Activate the virtual environment created by `make install` so `python -m defectops ...` resolves on every platform:
+
+```bash
+# Linux / macOS
+source .venv/bin/activate
+```
+
+```powershell
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+```
+
+Then run the finite steps:
+
 ```bash
 make smoke
 make split
 make ood-grid
 make eval
 make gate-negative
-.venv/Scripts/python.exe -m defectops train --preflight-only --json
-.venv/Scripts/python.exe -m defectops export --json
+python -m defectops train --preflight-only --json
+python -m defectops export --json
 make bench
-make serve
 make check
 ```
 
-`make check` runs `lint` (`ruff`), `typecheck` (`mypy`), `test` (`pytest --cov`), and `fixture-integrity`. `make serve` starts the FastAPI + ONNX Runtime server on `http://127.0.0.1:8000` with `--auto-prepare` (bootstrapping default FP32/FP16/INT8 ONNX artifacts and `serve_manifest.json` into `artifacts/serve/` if missing).
+`make check` runs `lint` (`ruff`), `typecheck` (`mypy`), `test` (`pytest --cov`), and `fixture-integrity`.
+
+Finally, start the server. This command runs in the foreground until you stop it with `Ctrl+C`:
+
+```bash
+make serve
+```
+
+`make serve` starts the FastAPI + ONNX Runtime server on `http://127.0.0.1:8000` with `--auto-prepare` (bootstrapping default FP32/FP16/INT8 ONNX artifacts and `serve_manifest.json` into `artifacts/serve/` if missing).
 
 ### 3. Colab GPU Training & Distillation Notebooks (Phases P3–P4)
 
@@ -99,7 +123,7 @@ make check
 | `make fixture-integrity` | Verify `tests/fixtures/manifest.json` integrity |
 | `make check` | Run `lint`, `typecheck`, `test`, and `fixture-integrity` |
 | `make clean` | Remove cache, build, and coverage artifacts (preserves `.venv`) |
-| `make docker` | Phase-gated stub (`P6`; exits with code `2` and target phase message) |
+| `make docker` | Build multi-stage non-root ONNX CPU container image (`defectops:local`) |
 
 ## CLI Reference
 
@@ -153,6 +177,34 @@ defectops serve --prepare-only --artifacts-dir artifacts/serve
 
 `POST /reload` is fail-closed: when `DEFECTOPS_RELOAD_TOKEN` is unset or blank, the endpoint returns `503`. Set `DEFECTOPS_RELOAD_TOKEN` in the server environment and authenticate reload requests with either `Authorization: Bearer <token>` or `X-Reload-Token: <token>` (verified with constant-time `hmac.compare_digest`). Rejected manifests or corrupted ONNX files return `422` without modifying active inference state.
 
+## Container Packaging & CI Gate (Phase P6)
+
+Build and run the multi-stage non-root ONNX CPU container locally:
+
+```bash
+make docker && docker run -p 8000:8000 defectops:local
+```
+
+> On Windows PowerShell 5.1, `&&` is not a valid statement separator. Use `;` instead: `make docker; docker run -p 8000:8000 defectops:local`.
+
+Runtime guarantees:
+
+- **Non-root execution:** Runs as unprivileged `UID 10001` (`10001:10001`) on a digest-pinned `python:3.10-slim` runtime stage.
+- **PyTorch-free runtime:** Installs serving dependencies from hash-pinned `requirements.lock` (`--require-hashes --no-deps`); ONNX artifacts are generated in an ephemeral `artifact-builder` stage so git stays free of binary `.onnx` files and the final image contains no `torch` packages.
+- **Startup SHA-256 verification:** On container boot, the service verifies every ONNX artifact digest against `serve_manifest.json` and runs a dummy-tensor self-check before `/ready` returns `200`.
+- **Optional hot-reload token:** `POST /reload` stays fail-closed (`503`) unless `DEFECTOPS_RELOAD_TOKEN` is passed at runtime, e.g. `docker run -p 8000:8000 -e DEFECTOPS_RELOAD_TOKEN=<token> defectops:local`.
+
+### CI Gate (`.github/workflows/ci.yml`)
+
+GitHub Actions runs four independent SHA-pinned, least-privilege (`contents: read`) jobs on `ubuntu-latest`:
+
+- `check`: `ruff`, `mypy`, `pytest --cov`, and fixture manifest integrity.
+- `eval-gate`: zero-leakage PatchCore evaluation gate (`defectops eval`).
+- `gate-negative`: mutation-precondition negative controls (`defectops gate-negative`).
+- `docker-smoke`: builds `defectops:local` and checks non-root UID, PyTorch-free runtime, and live HTTP endpoints.
+
+Separating `check` from `eval-gate` makes model-regression failures visible independently of code checks on pull requests (the deliberate Failing-Gate PR from `demo/failing-eval-gate` has not been opened yet; its link will be added here once `main` CI is green).
+
 ## Architecture Decisions
 
-Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, cross-platform Make conventions, fail-closed dataset ingestion, zero-leakage splitting, deterministic OOD corruptions, the ResNet-18 PatchCore baseline, validation-only isotonic PAVA calibration, pre-registered evaluation gates, frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI overlapping tiling, the CU-guarded synthetic-anomaly training objective, the compact UIB student family, ONNX opset-17 export with FP16/`cal`-only static QDQ INT8 PTQ and collapse auditing, the hardware-tagged Pareto benchmarker, and the PyTorch-free FastAPI + ONNX Runtime CPU service with zero-CDN `/masterui` workbench (`ADR-001`–`ADR-018`) — are documented in [docs/decisions.md](docs/decisions.md).
+Key design choices — including optional PyTorch packaging, procedural SHA-256 fixture verification, frozen Pydantic v2 configs with hard Colab CU caps, cross-platform Make conventions, fail-closed dataset ingestion, zero-leakage splitting, deterministic OOD corruptions, the ResNet-18 PatchCore baseline, validation-only isotonic PAVA calibration, pre-registered evaluation gates, frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI overlapping tiling, the CU-guarded synthetic-anomaly training objective, the compact UIB student family, ONNX opset-17 export with FP16/`cal`-only static QDQ INT8 PTQ and collapse auditing, the hardware-tagged Pareto benchmarker, the PyTorch-free FastAPI + ONNX Runtime CPU service with zero-CDN `/masterui` workbench, the 3-stage digest-pinned non-root container with hash-pinned `requirements.lock`, and the 4-job SHA-pinned CI gate (`ADR-001`–`ADR-020`) — are documented in [docs/decisions.md](docs/decisions.md).

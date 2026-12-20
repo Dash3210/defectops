@@ -517,3 +517,44 @@ def test_verify_int8_no_collapse_needs_qat_boundary() -> None:
     assert 0.97 <= audit.auroc_retention < 0.98
     assert audit.passed is True
     assert audit.needs_qat is True
+
+
+def test_export_package_lazy_imports_without_onnx_or_torch() -> None:
+    """Serving imports succeed with onnx, torch, and torchvision blocked."""
+    script = (
+        "import sys; "
+        "sys.modules['onnx'] = None; "
+        "sys.modules['torch'] = None; "
+        "sys.modules['torchvision'] = None; "
+        "import defectops.export; "
+        "from defectops.export.onnx_export import OnnxDefectPredictor; "
+        "from defectops.serve import create_app; "
+        "assert 'defectops.export.quantize' not in sys.modules; "
+        "assert 'onnx' not in sys.modules or sys.modules['onnx'] is None; "
+        "assert 'torch' not in sys.modules or sys.modules['torch'] is None; "
+        "assert callable(OnnxDefectPredictor) and callable(create_app); "
+        "print('SERVE_LAZY_IMPORT_OK')"
+    )
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "SERVE_LAZY_IMPORT_OK" in proc.stdout
+
+
+def test_export_package_lazy_getattr_resolves_all_exports() -> None:
+    """Every public name in defectops.export.__all__ resolves cleanly via __getattr__."""
+    import defectops.export as export_pkg
+
+    for name in export_pkg.__all__:
+        resolved = getattr(export_pkg, name)
+        assert resolved is not None
+
+    missing_name = "nonexistent_export_symbol"
+    with pytest.raises(AttributeError):
+        getattr(export_pkg, missing_name)

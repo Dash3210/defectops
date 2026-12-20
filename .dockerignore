@@ -1,0 +1,33 @@
+# Git & local environments
+.git/
+.venv/
+
+# Datasets & generated artifacts
+data/raw/
+data/processed/
+artifacts/
+
+# Tests, docs, notebooks & CI
+tests/
+docs/
+notebooks/
+.github/
+
+# Python caches, build & coverage outputs
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local secrets & OS metadata
+.env
+.env.*
+.DS_Store

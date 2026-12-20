@@ -473,3 +473,55 @@ Implement a single-process, PyTorch-free FastAPI + ONNX Runtime CPU service in `
 - A single lightweight process serves both the machine API and the `/masterui` optical inspection workbench identically on local Uvicorn, Docker, and HuggingFace Spaces with zero CDN calls and zero PyTorch runtime dependency.
 - Tampered ONNX files, unauthenticated reload attempts, oversized uploads, decompression bombs, and non-image payloads fail closed without poisoning live inference state or Prometheus cardinality.
 - Operators and engineers can start a full local inspection loop in one command via `make serve` (`defectops serve --auto-prepare`).
+
+---
+
+## ADR-019: 3-Stage Digest-Pinned Non-Root Container & Hash-Pinned `requirements.lock` (`Dockerfile`, `.dockerignore`, `requirements.lock`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.9575`, `P(A)=0.9788` vs `P(B)=0.0212`).
+
+### Context
+
+Containerizing the Phase P5 serving layer requires shipping a reproducible, small, PyTorch-free ONNX Runtime CPU image without committing binary `.onnx` files to git, without shipping build tools or PyTorch into the runtime image, and without running the container process as `root`.
+
+### Decision
+
+Package the service with a 3-stage `Dockerfile`, a strict `.dockerignore`, and a hash-pinned PyTorch-free `requirements.lock`:
+
+- **`serve-builder` stage:** Install the PyTorch-free serving dependency closure into `/opt/venv` using `pip install --require-hashes --no-deps -r requirements.lock`, then install `defectops` without re-resolving transitive dependencies. Before the stage ends, remove `pip`, `setuptools`, and `wheel` from `/opt/venv` so no package-installer or build tooling is copied into the runtime image.
+- **`artifact-builder` stage (ephemeral):** Run `defectops serve --prepare-only` to generate seeded, reproducible FP32/FP16/INT8 ONNX artifacts and `serve_manifest.json` into `/artifacts/serve` during the image build, discarding PyTorch and export-only dependencies when the stage ends. The stage pins `onnx` and constrains `.[export,serve]` against `requirements.lock` so its dependency versions cannot skew from those installed in `serve-builder`.
+- **`runtime` stage:** Start from a digest-pinned `python:3.10-slim` base image, create and run as non-root `UID 10001:10001`, copy only the already-stripped `/opt/venv` (from `serve-builder`, without `pip`, `setuptools`, or `wheel`) and `/artifacts/serve` as root-owned, read-only directories that the unprivileged `USER 10001:10001` can read and execute but not modify, and launch `defectops serve` with automatic startup SHA-256 verification against `serve_manifest.json`.
+- **Build context hygiene:** Exclude `.git`, `.venv`, local caches, datasets, and temporary artifacts via `.dockerignore`.
+
+### Consequences
+
+- Git stays 100% free of binary ONNX files while `make docker` (`docker build -t defectops:local .`) produces a self-contained runnable image.
+- The final runtime image contains zero PyTorch packages, runs as unprivileged `UID 10001:10001`, pins base-image digests and wheel SHA-256 hashes, and verifies ONNX integrity automatically on startup.
+
+---
+
+## ADR-020: Four-Job SHA-Pinned CI Gate & Deliberate Failing-Gate PR (`.github/workflows/ci.yml`)
+
+- **Status:** Accepted
+- **Decision Method:** Contrastive Language Model (`clm_decide`) chose Option A (`confidence=0.7268`, `P(A)=0.8634` vs `P(B)=0.1366`).
+
+### Context
+
+A single monolithic CI job blurs code-quality failures (lint, types, unit tests) with model-quality evaluation gate failures, making it hard to demonstrate that pre-registered metric gates independently block regressions even when code checks pass. CI workflows must also minimize supply-chain exposure.
+
+### Decision
+
+Implement `.github/workflows/ci.yml` on `ubuntu-latest` with least-privilege permissions (`contents: read`), third-party GitHub Actions pinned to full commit SHAs, and four independent jobs:
+
+- **`check`:** Runs linting (`ruff`), static typing (`mypy`), unit tests with coverage (`pytest`), and fixture manifest integrity checks.
+- **`eval-gate`:** Runs the zero-leakage PatchCore evaluation suite (`defectops eval`), exiting non-zero if any pre-registered Clean or OOD metric gate fails.
+- **`gate-negative`:** Runs the mutation-precondition negative controls (`defectops gate-negative`) to verify that degraded runs cannot pass the gate.
+- **`docker-smoke`:** Builds `defectops:local`, confirms the runtime container executes as non-root `UID 10001` without PyTorch installed, and probes live HTTP endpoints.
+
+Separating these four jobs is designed to let a deliberate Failing-Gate PR on branch `demo/failing-eval-gate`, to be opened once `main` CI is active, display green `check` alongside red `eval-gate` directly in GitHub PR Checks. That PR does not exist yet.
+
+### Consequences
+
+- Every pull request enforces code quality, model evaluation gates, negative gate controls, and container runtime invariants independently under `contents: read` and SHA-pinned actions.
+- Once the planned `demo/failing-eval-gate` PR is opened against an active `main` CI, PR Checks are expected to separate green `check` from red `eval-gate`, providing concrete proof that the evaluation gate blocks model regressions.

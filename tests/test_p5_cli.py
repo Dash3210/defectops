@@ -1,4 +1,4 @@
-"""Tests for P5 CLI subcommand (serve), P6 phase stub, and torch-free serving exports."""
+"""Tests for P5/P6 CLI subcommand (serve), artifacts-dir env wiring, and torch-free exports."""
 
 from __future__ import annotations
 
@@ -94,6 +94,66 @@ def test_cli_serve_invokes_run_server(
     assert captured["host"] == "0.0.0.0"
     assert captured["port"] == 8080
     assert captured["auto_prepare"] is True
+
+
+def _capture_serve_config(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    captured: dict[str, Any] = {}
+
+    def _fake_run_server(
+        config: ServeConfig | None = None,
+        *,
+        host: str = "127.0.0.1",
+        port: int = 8000,
+        auto_prepare: bool = False,
+    ) -> None:
+        captured["config"] = config
+
+    monkeypatch.setattr("defectops.serve.run_server", _fake_run_server)
+    return captured
+
+
+def test_cli_serve_artifacts_dir_env_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_serve_config(monkeypatch)
+    env_dir = tmp_path / "env_artifacts"
+    monkeypatch.setenv("DEFECTOPS_ARTIFACTS_DIR", f"  {env_dir}  ")
+
+    assert main(["serve"]) == 0
+    assert captured["config"].artifacts_dir == env_dir
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_cli_serve_artifacts_dir_blank_env_uses_default(
+    blank: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_serve_config(monkeypatch)
+    monkeypatch.setenv("DEFECTOPS_ARTIFACTS_DIR", blank)
+
+    assert main(["serve"]) == 0
+    assert captured["config"].artifacts_dir == Path("artifacts/serve")
+
+
+def test_cli_serve_unset_env_uses_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = _capture_serve_config(monkeypatch)
+    monkeypatch.delenv("DEFECTOPS_ARTIFACTS_DIR", raising=False)
+
+    assert main(["serve"]) == 0
+    assert captured["config"].artifacts_dir == Path("artifacts/serve")
+
+
+def test_cli_serve_explicit_artifacts_dir_overrides_env(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = _capture_serve_config(monkeypatch)
+    monkeypatch.setenv("DEFECTOPS_ARTIFACTS_DIR", str(tmp_path / "env_artifacts"))
+    explicit = tmp_path / "explicit"
+
+    assert main(["serve", "--artifacts-dir", str(explicit)]) == 0
+    assert captured["config"].artifacts_dir == explicit
 
 
 def test_phase_todo_p6_docker_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
