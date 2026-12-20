@@ -61,7 +61,7 @@ ood-grid:
 	"$(PY)" -m defectops ood-grid
 
 eval:
-	"$(PY)" -m defectops eval
+	"$(PY)" -m defectops eval --image-size 32
 
 gate-negative:
 	"$(PY)" -m defectops gate-negative
