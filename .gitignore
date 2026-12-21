@@ -29,3 +29,13 @@ tests/fixtures/masks/
 # Secrets & OS metadata
 .env
 .DS_Store
+
+# Colab P3/P4 binaries (never commit; small provenance JSONs in artifacts/colab_p3_p4/ stay tracked)
+defectops_results.zip
+artifacts/colab_p3_p4/onnx/
+artifacts/colab_p3_p4/ckpt/
+
+# Model binaries & auto-prepared serving artifacts
+*.onnx
+*.pt
+artifacts/serve/

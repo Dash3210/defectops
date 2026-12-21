@@ -2,22 +2,104 @@
 
 [![CI](https://github.com/Dash3210/defectops/actions/workflows/ci.yml/badge.svg)](https://github.com/Dash3210/defectops/actions/workflows/ci.yml)
 
-Industrial surface-defect anomaly detection and MLOps pipeline.
+Industrial surface-defect anomaly detection on MVTec AD and VisA, with a PyTorch-free ONNX CPU inference service.
+Every claim ships with a pre-registered gate, a negative control that proves the gate can fail, and a logged failure analysis.
 
-DefectOps is built incrementally across phases (`P0`–`P7`). This repository currently delivers **Phases P0–P6**: package scaffolding, deterministic procedural defect fixtures with raw-array SHA-256 verification, immutable Pydantic v2 configuration and Colab Compute Unit (CU) budget guards, a minimal PyTorch smoke-training check, fail-closed dataset archive fetching (`fetch`), zero-leakage dataset splitting (`split`), a deterministic factory OOD corruption suite (`ood-grid`), a ResNet-18 PatchCore baseline with split-isolated isotonic calibration, pre-registered evaluation gates (`eval`), mutation-precondition negative gate controls (`gate-negative`), a frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter head with pure-NumPy SAHI overlapping tiling, a CU-guarded synthetic-anomaly training pipeline (`train` and `notebooks/colab_train_dinov2.ipynb`), a compact UIB student distillation, parity-verified ONNX opset-17 export, FP16/`cal`-only static QDQ INT8 quantization, and hardware-tagged Pareto benchmarking suite (`export`, `bench`, and `notebooks/colab_distill_quantize.ipynb`), a PyTorch-free FastAPI + ONNX Runtime CPU inference service with a zero-CDN `/masterui` optical inspection workbench (`serve`), and a 3-stage digest-pinned non-root ONNX CPU container (`docker`) backed by a 4-job SHA-pinned GitHub Actions CI gate.
+## Start here
+
+- **Report:** [GitHub Pages report](https://Dash3210.github.io/defectops/) (static, zero-CDN, source in `docs/index.html`). The URL resolves once Pages is enabled on `docs/` or a `gh-pages` branch.
+- **Failing gate, live:** [PR #1](https://github.com/Dash3210/defectops/pull/1) deliberately breaks the evaluation. `Check`, `Gate Negative Controls`, and `Docker Smoke` are green. `Eval Gate` is red.
+- **Model card:** [MODEL_CARD.md](MODEL_CARD.md).
+- **Failure log:** [docs/failures.md](docs/failures.md). It lists the 50 worst real-data failures out of 627 total.
+- **Design record:** [docs/decisions.md](docs/decisions.md) (`ADR-001`–`ADR-020`).
+
+## Results on real held-out data
+
+Source: `artifacts/colab_p3_p4/real_eval.json`, produced on Google Colab with an NVIDIA L4. Logged P3 training cost totaled `0.0777` Compute Units (CUs) (`0.0032` CU for the 1-epoch pre-flight smoke plus `0.0745` CU for 6-category training) against the `350.0` CU combined P3 + P4 budget; evaluation CU was not separately metered.
+
+- **Data:** 4 MVTec AD categories (`metal_nut`, `capsule`, `cable`, `tile`) and 2 VisA categories (`pcb1`, `pcb2`).
+- **Protocol:** `cal` and `test` splits are disjoint. Calibration and thresholds use `cal` only. Each category has `n = 46–56` test images, so one image moves recall by 2–4 points. Treat differences under about 0.05 as noise.
+- **Models:** `patch adapter` is the frozen DINOv2 ViT-S/14 plus multi-scale adapter. `tiled SAHI` is the same model over overlapping tiles.
+- **Regimes:** `Clean`, `S1` (compound OOD corruption, mild tier), and `S2` (same compound corruption, harsh tier). Corruption recipes live in `ood-grid` and `docs/decisions.md`.
+
+Headline numbers: `metal_nut` tiled SAHI reaches clean pixel AUPRO `0.9749`. `pcb2` tiled SAHI is the weakest clean AUPRO at `0.5006`. Across all 36 category × model × regime runs there are `627` misclassified test images.
+
+### Image AUROC and pixel AUPRO
+
+| Dataset | Category | n cal / test | Model | Clean AUROC | Clean AUPRO | S1 AUROC | S1 AUPRO | S2 AUROC | S2 AUPRO |
+|---|---|---|---|---|---|---|---|---|---|
+| MVTec AD | `metal_nut` | 11 / 46 | patch adapter | 1.0000 | 0.9695 | 0.9722 | 0.9130 | 0.8274 | 0.6779 |
+| MVTec AD | `metal_nut` | 11 / 46 | tiled SAHI | 1.0000 | 0.9749 | 0.9702 | 0.9425 | 0.8155 | 0.6892 |
+| MVTec AD | `capsule` | 11 / 47 | patch adapter | 0.7462 | 0.7403 | 0.4981 | 0.5430 | 0.5526 | 0.0629 |
+| MVTec AD | `capsule` | 11 / 47 | tiled SAHI | 0.6466 | 0.8033 | 0.4643 | 0.6875 | 0.3816 | 0.1710 |
+| MVTec AD | `cable` | 14 / 56 | patch adapter | 0.8291 | 0.4967 | 0.5727 | 0.5085 | 0.4554 | 0.1925 |
+| MVTec AD | `cable` | 14 / 56 | tiled SAHI | 0.7832 | 0.5111 | 0.6084 | 0.5462 | 0.5153 | 0.2632 |
+| MVTec AD | `tile` | 13 / 55 | patch adapter | 1.0000 | 0.9666 | 0.9907 | 0.9257 | 0.7526 | 0.3150 |
+| MVTec AD | `tile` | 13 / 55 | tiled SAHI | 1.0000 | 0.9733 | 0.9828 | 0.9503 | 0.6614 | 0.3226 |
+| VisA | `pcb1` | 14 / 56 | patch adapter | 0.8699 | 0.8838 | 0.8839 | 0.9263 | 0.5599 | 0.0064 |
+| VisA | `pcb1` | 14 / 56 | tiled SAHI | 0.8559 | 0.8792 | 0.8533 | 0.9242 | 0.3916 | 0.3329 |
+| VisA | `pcb2` | 14 / 56 | patch adapter | 0.6339 | 0.3182 | 0.6327 | 0.2808 | 0.6199 | 0.1607 |
+| VisA | `pcb2` | 14 / 56 | tiled SAHI | 0.6709 | 0.5006 | 0.6441 | 0.3721 | 0.6097 | 0.2602 |
+
+### Recall at 5% FPR and ECE
+
+| Dataset | Category | n cal / test | Model | Clean R@5%FPR | Clean ECE | S1 R@5%FPR | S1 ECE | S2 R@5%FPR | S2 ECE |
+|---|---|---|---|---|---|---|---|---|---|
+| MVTec AD | `metal_nut` | 11 / 46 | patch adapter | 1.0000 | 0.0372 | 0.8571 | 0.1063 | 0.3571 | 0.2047 |
+| MVTec AD | `metal_nut` | 11 / 46 | tiled SAHI | 1.0000 | 0.0293 | 0.9286 | 0.0741 | 0.2143 | 0.1971 |
+| MVTec AD | `capsule` | 11 / 47 | patch adapter | 0.2857 | 0.0909 | 0.0714 | 0.2974 | 0.0000 | 0.4043 |
+| MVTec AD | `capsule` | 11 / 47 | tiled SAHI | 0.2500 | 0.2259 | 0.1786 | 0.4030 | 0.0000 | 0.4043 |
+| MVTec AD | `cable` | 14 / 56 | patch adapter | 0.5714 | 0.2419 | 0.3214 | 0.3959 | 0.0357 | 0.5000 |
+| MVTec AD | `cable` | 14 / 56 | tiled SAHI | 0.5000 | 0.2835 | 0.3214 | 0.3670 | 0.0357 | 0.5000 |
+| MVTec AD | `tile` | 13 / 55 | patch adapter | 1.0000 | 0.0000 | 0.9643 | 0.0532 | 0.3571 | 0.4909 |
+| MVTec AD | `tile` | 13 / 55 | tiled SAHI | 1.0000 | 0.0000 | 0.9643 | 0.0577 | 0.2143 | 0.4909 |
+| VisA | `pcb1` | 14 / 56 | patch adapter | 0.2143 | 0.0797 | 0.3929 | 0.2801 | 0.0357 | 0.5000 |
+| VisA | `pcb1` | 14 / 56 | tiled SAHI | 0.4286 | 0.2227 | 0.4286 | 0.3402 | 0.0357 | 0.5000 |
+| VisA | `pcb2` | 14 / 56 | patch adapter | 0.1429 | 0.2918 | 0.0357 | 0.1943 | 0.0000 | 0.3333 |
+| VisA | `pcb2` | 14 / 56 | tiled SAHI | 0.1786 | 0.2270 | 0.1429 | 0.2708 | 0.0357 | 0.5000 |
+
+Reading the tables:
+
+- `metal_nut` and `tile` are solved on clean data (image AUROC `1.0000`) and degrade gracefully under `S1`.
+- `capsule`, `cable`, and `pcb2` are weak even on clean data. Tiling helps pixel AUPRO on `capsule` but hurts image AUROC (`0.7462` to `0.6466`).
+- `S2` collapses calibration: `capsule`, `cable`, `tile`, and `pcb1` sit at ECE `0.40`–`0.50` and most runs flag every test image as defective (FPR `1.0`, F1 `0.6667`–`0.7467`). Calibrating on clean `cal` data does not transfer to harsh corruption.
+- `pcb2` clean `defect_f1` is `0.0` for the patch adapter: the calibrated threshold (`0.8333`) never fires on the test split.
+
+## ONNX FP32 / FP16 / INT8 Pareto
+
+Source: `artifacts/colab_p3_p4/p3_p4_summary.json`. Hardware tag `Linux-x86_64-CPU` (Colab host CPU, ONNX Runtime), input `224x224`, `5` warmup runs and `30` timed runs per variant.
+
+| Variant | Size (MB) | p50 (ms) | p95 (ms) | Throughput (FPS) | Peak RSS (MB) |
+|---|---|---|---|---|---|
+| FP32 | 0.223 | 6.531 | 6.664 | 153.01 | 2549.2 |
+| FP16 | 0.123 | 6.435 | 6.603 | 155.13 | 2549.2 |
+| INT8 (static QDQ, `cal`-only) | 0.115 | 6.213 | 6.359 | 160.93 | 2549.2 |
+
+Caveats:
+
+- **The student was distilled on a 4-sample `metal_nut` smoke run (`distill_cu = 0.0`).** These rows measure size and latency of the compact UIB student graph. They say nothing about its detection accuracy. Do not compare them with the teacher table above.
+- **`peak_rss_mb` is one Colab process high-water mark** (`2549.2`), shared by all three variants because they ran in the same process. It is dominated by the earlier PyTorch/DINOv2 work, not by ONNX Runtime serving. Measure the container for a serving RSS figure.
+- FP16 and INT8 save size (`0.123` MB and `0.115` MB vs `0.223` MB) but latency gains are small (p50 `6.435` and `6.213` ms vs `6.531` ms), because the graph is tiny and overhead-bound on this CPU.
+
+## Offline synthetic CI baseline
+
+`make eval` runs the ResNet-18 PatchCore baseline on procedural synthetic fixtures with no downloads: clean `AUROC=0.8611`, `AUPRO=0.6870`, `R@5%FPR=0.8333`, `ECE=0.1661`, and `S1 AUROC=0.5556`.
+These numbers exist to gate regressions in CI. They are a different model on different data and are not comparable with the MVTec AD and VisA results above.
 
 ## Phase Status
 
 | Phase | Scope | Status |
 |-------|-------|--------|
-| **P0** | Repository scaffold, procedural fixtures & manifest verification, config/budget schemas, 1-epoch PyTorch smoke check | Complete |
-| **P1** | Verified dataset ingestion (`fetch`), zero-leakage dataset splitting (`split`), and deterministic OOD corruption suite (`ood-grid`) | Complete |
-| **P2** | ResNet-18 PatchCore baseline, split-isolated isotonic calibration, evaluation suite (`eval`), and negative-gate verification (`gate-negative`) | Complete |
-| **P3** | Frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI tiling, CU-guarded training runner (`train`), and Colab notebook (`notebooks/colab_train_dinov2.ipynb`) under `<= 250` CU cap | Complete |
-| **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Complete |
-| **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Complete |
-| **P6** | 3-stage digest-pinned non-root ONNX CPU container (`docker`), hash-pinned `requirements.lock`, and 4-job SHA-pinned GitHub Actions CI gate (`.github/workflows/ci.yml`) | Complete |
-| **P7** | Monitoring, drift checks, and release hardening | Planned |
+| **P0** | Repository scaffold, procedural fixtures & manifest verification, config/budget schemas, 1-epoch PyTorch smoke check | Shipped |
+| **P1** | Verified dataset ingestion (`fetch`), zero-leakage dataset splitting (`split`), and deterministic OOD corruption suite (`ood-grid`) | Shipped |
+| **P2** | ResNet-18 PatchCore baseline, split-isolated isotonic calibration, evaluation suite (`eval`), and negative-gate verification (`gate-negative`) | Shipped |
+| **P3** | Frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI tiling, CU-guarded training runner (`train`), and Colab notebook (`notebooks/colab_train_dinov2.ipynb`) under `<= 250` CU cap | Shipped. Real MVTec AD + VisA evaluation on Colab L4 recorded above |
+| **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Shipped. Student distilled on a 4-sample smoke run only; Pareto table measures size and latency |
+| **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Shipped |
+| **P6** | 3-stage digest-pinned non-root ONNX CPU container (`docker`), hash-pinned `requirements.lock`, and 4-job SHA-pinned GitHub Actions CI gate (`.github/workflows/ci.yml`), plus live Failing-Gate [PR #1](https://github.com/Dash3210/defectops/pull/1) | Shipped |
+| **P7** | Release package: this README, [MODEL_CARD.md](MODEL_CARD.md), [docs/failures.md](docs/failures.md), static report `docs/index.html`, and `tests/test_p7_docs.py` doc checks | Shipped. GitHub Pages goes live once Pages is enabled on `docs/` or `gh-pages`. HuggingFace Spaces deploy is pending the owner's HF account and token |
+
+Not done: distilling the student on the full 6-category set, drift monitoring, and an accuracy-vs-latency Pareto for the student.
 
 ## Prerequisites
 

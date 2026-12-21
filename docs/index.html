@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DefectOps — Phase P3/P4 Evaluation &amp; Quantization Report</title>
+  <style>
+    :root {
+      --bg: #111418;
+      --surface: #171b21;
+      --elevated: #1e242c;
+      --border: #2b323c;
+      --border-subtle: rgba(230, 237, 243, 0.08);
+      --text: #e6edf3;
+      --text-secondary: #b7c0ca;
+      --muted: #8b949e;
+      --accent: #d9923b;
+      --accent-dim: rgba(217, 146, 59, 0.14);
+      --pass: #3fb950;
+      --pass-dim: rgba(63, 185, 80, 0.14);
+      --fail: #e5534b;
+      --fail-dim: rgba(229, 83, 75, 0.14);
+      --bar-secondary: #6c7888;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scrollbar-color: var(--border) var(--bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    ::selection {
+      background: var(--accent-dim);
+      color: var(--text);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 0.18em;
+      text-decoration-thickness: 1px;
+      transition: color 150ms var(--ease-out);
+    }
+
+    @media (hover: hover) {
+      a:hover {
+        color: #ebb067;
+      }
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    code,
+    .mono,
+    .metric,
+    td.num,
+    th.num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding: 32px 24px 64px;
+      }
+    }
+
+    /* Header & Key Facts Strip */
+    .report-header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 860px) {
+      .header-top {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+    }
+
+    .title-block h1 {
+      font-size: clamp(1.5rem, 2.5vw, 2rem);
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .title-block p {
+      color: var(--text-secondary);
+      max-width: 68ch;
+      font-size: 0.9375rem;
+    }
+
+    .header-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .nav-link:active {
+      transform: scale(0.97);
+    }
+
+    @media (hover: hover) {
+      .nav-link:hover {
+        background: var(--elevated);
+        border-color: var(--muted);
+        color: var(--text);
+      }
+    }
+
+    .nav-link--fail {
+      border-color: rgba(229, 83, 75, 0.45);
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-dot--fail {
+      background-color: var(--fail);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-cell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.375rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value--accent {
+      color: var(--accent);
+    }
+
+    .kpi-value--fail {
+      color: var(--fail);
+    }
+
+    .kpi-sub {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Sections */
+    .section {
+      margin-bottom: 40px;
+    }
+
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 860px) {
+      .section-head {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+
+    .section-head h2 {
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+
+    .section-desc {
+      font-size: 0.875rem;
+      color: var(--muted);
+      max-width: 72ch;
+      margin-top: 4px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    @media (min-width: 768px) {
+      .panel {
+        padding: 20px;
+      }
+    }
+
+    /* Filter Controls */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .control-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .seg-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .seg-btn:active {
+      transform: scale(0.97);
+    }
+
+    @media (hover: hover) {
+      .seg-btn:hover:not([aria-pressed="true"]) {
+        border-color: var(--muted);
+        color: var(--text);
+      }
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111418;
+      font-weight: 600;
+    }
+
+    select.select-input {
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    @media (min-width: 768px) {
+      select.select-input {
+        font-size: 0.875rem;
+      }
+    }
+
+    .btn-ghost {
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn-ghost:active {
+      transform: scale(0.97);
+    }
+
+    @media (hover: hover) {
+      .btn-ghost:hover {
+        background: var(--elevated);
+        color: var(--text);
+      }
+    }
+
+    /* Chart Surface */
+    .chart-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch--accent {
+      background: var(--accent);
+    }
+
+    .swatch--secondary {
+      background: var(--bar-secondary);
+    }
+
+    .summary-readout {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+
+    .chart-svg {
+      display: block;
+      width: 100%;
+      min-width: 560px;
+      height: auto;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      margin-top: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: left;
+    }
+
+    thead th {
+      background: var(--elevated);
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    @media (hover: hover) {
+      tbody tr:hover td {
+        background: rgba(255, 255, 255, 0.025);
+      }
+    }
+
+    th.num,
+    td.num {
+      text-align: right;
+    }
+
+    td.cat-cell {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    td.path-cell {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--text);
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    tr.row-winner td.cat-cell,
+    tr.row-winner td.model-cell {
+      color: var(--text);
+    }
+
+    tr.row-winner td.metric-active {
+      color: var(--pass);
+      font-weight: 600;
+    }
+
+    tr.row-warn td {
+      background: rgba(217, 146, 59, 0.06);
+    }
+
+    tr.row-warn td.loss-warn {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    tfoot td {
+      background: var(--elevated);
+      border-top: 1px solid var(--border);
+      padding: 10px 12px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .badge--pass {
+      background: var(--pass-dim);
+      color: var(--pass);
+    }
+
+    .badge--fail {
+      background: var(--fail-dim);
+      color: var(--fail);
+    }
+
+    .badge--warn {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .badge--neutral {
+      background: var(--elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Two-column layout for Pareto section */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 980px) {
+      .split-grid {
+        grid-template-columns: 5fr 7fr;
+        align-items: start;
+      }
+    }
+
+    .split-grid .table-wrap {
+      margin-top: 0;
+    }
+
+    .chart-svg--compact {
+      min-width: 360px;
+    }
+
+    /* Disclosure Notes */
+    .footnote-box {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .footnote-box ul {
+      margin: 4px 0 0;
+      padding-left: 18px;
+    }
+
+    .footnote-box li + li {
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    .empty-state p {
+      margin: 0 auto 12px;
+      max-width: 52ch;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      padding-top: 20px;
+      margin-top: 40px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="report-header">
+      <div class="header-top">
+        <div class="title-block">
+          <h1>DefectOps Phase P3/P4 Evaluation Report</h1>
+          <p>
+            Held-out benchmark of DINOv2 ViT-S/14 patch adapter vs tiled SAHI across six industrial defect categories under Clean, OOD S1, and OOD S2 compound shifts, alongside INT8 student quantization and Colab L4 compute accounting.
+          </p>
+        </div>
+        <nav class="header-links" aria-label="Repository and documentation links">
+          <a class="nav-link" href="https://github.com/Dash3210/defectops" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+          <a class="nav-link nav-link--fail" href="https://github.com/Dash3210/defectops/pull/1" target="_blank" rel="noopener noreferrer">
+            <span class="status-dot status-dot--fail" aria-hidden="true"></span>Failing-Gate PR #1
+          </a>
+          <a class="nav-link" href="https://github.com/Dash3210/defectops/actions/workflows/ci.yml" target="_blank" rel="noopener noreferrer">CI: Gate Check</a>
+        </nav>
+      </div>
+
+      <div class="kpi-grid" aria-label="Headline benchmark metrics">
+        <div class="kpi-cell">
+          <div class="kpi-label">Categories</div>
+          <div class="kpi-value">6</div>
+          <div class="kpi-sub">metal_nut, capsule, cable, tile, pcb1, pcb2</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Real Held-Out Rows</div>
+          <div class="kpi-value">36</div>
+          <div class="kpi-sub">6 categories × 2 models × 3 regimes</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Compute Units Spent</div>
+          <div class="kpi-value kpi-value--accent">0.0777 / 350.0</div>
+          <div class="kpi-sub">Colab L4 CUDA (0.022% of budget)</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Logged Failures</div>
+          <div class="kpi-value kpi-value--fail">627</div>
+          <div class="kpi-sub">Top 50 high-residual cases indexed</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">INT8 Student</div>
+          <div class="kpi-value">0.115 MB</div>
+          <div class="kpi-sub">160.93 FPS · 6.36 ms p95 (CPU)</div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Section 2: Interactive Real Held-Out Clean / S1 / S2 Ablation -->
+      <section class="section" aria-labelledby="sec-ablation-title">
+        <div class="section-head">
+          <div>
+            <h2 id="sec-ablation-title">Real Held-Out Clean / S1 / S2 Ablation</h2>
+            <p class="section-desc">
+              Compare <code>dinov2_patch_adapter</code> against <code>dinov2_tiled_sahi</code> per category. Winning rows per category are highlighted for the active metric (higher is better for AUROC, AUPRO, Recall@5%FPR; lower is better for ECE).
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="controls-bar">
+            <div class="control-group">
+              <span class="control-label" id="regime-label">Shift Regime</span>
+              <div class="seg-group" role="group" aria-labelledby="regime-label" id="regime-buttons">
+                <button type="button" class="seg-btn" data-regime="clean" aria-pressed="true">Clean</button>
+                <button type="button" class="seg-btn" data-regime="ood_s1_compound" aria-pressed="false">OOD S1 Compound</button>
+                <button type="button" class="seg-btn" data-regime="ood_s2_compound" aria-pressed="false">OOD S2 Compound</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label" id="metric-label">Primary Chart &amp; Winner Metric</span>
+              <div class="seg-group" role="group" aria-labelledby="metric-label" id="metric-buttons">
+                <button type="button" class="seg-btn" data-metric="image_auroc" aria-pressed="true">Image AUROC</button>
+                <button type="button" class="seg-btn" data-metric="pixel_aupro" aria-pressed="false">Pixel AUPRO</button>
+                <button type="button" class="seg-btn" data-metric="recall_at_5pct_fpr" aria-pressed="false">Recall @ 5% FPR</button>
+                <button type="button" class="seg-btn" data-metric="ece" aria-pressed="false">ECE (lower better)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-meta">
+            <div class="legend">
+              <span class="legend-item"><span class="swatch swatch--accent" aria-hidden="true"></span>dinov2_patch_adapter</span>
+              <span class="legend-item"><span class="swatch swatch--secondary" aria-hidden="true"></span>dinov2_tiled_sahi</span>
+            </div>
+            <div class="summary-readout" id="ablation-summary"></div>
+          </div>
+
+          <div class="chart-wrap">
+            <svg id="ablation-svg" class="chart-svg" viewBox="0 0 840 310" role="img" aria-labelledby="ablation-svg-title">
+              <title id="ablation-svg-title">Grouped bar chart comparing dinov2_patch_adapter and dinov2_tiled_sahi across 6 categories</title>
+            </svg>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Model</th>
+                  <th class="num">n_cal / n_test</th>
+                  <th class="num">Image AUROC</th>
+                  <th class="num">Pixel AUPRO</th>
+                  <th class="num">Recall @ 5% FPR</th>
+                  <th class="num">Defect F1</th>
+                  <th class="num">ECE</th>
+                  <th class="num">FPR @ Thresh</th>
+                  <th class="num">Threshold</th>
+                </tr>
+              </thead>
+              <tbody id="ablation-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: ONNX FP32 / FP16 / INT8 Pareto -->
+      <section class="section" aria-labelledby="sec-pareto-title">
+        <div class="section-head">
+          <div>
+            <h2 id="sec-pareto-title">ONNX Student Quantization Pareto (FP32 / FP16 / INT8)</h2>
+            <p class="section-desc">
+              Benchmark metadata: <code>Linux-x86_64-CPU</code> · <code>224×224</code> input · <code>5</code> warmup / <code>30</code> timed runs (<code>0.223 MB</code> FP32 → <code>0.123 MB</code> FP16 → <code>0.115 MB</code> INT8).
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="split-grid">
+            <div class="chart-wrap">
+              <svg id="pareto-svg" class="chart-svg chart-svg--compact" viewBox="0 0 480 280" role="img" aria-labelledby="pareto-svg-title">
+                <title id="pareto-svg-title">ONNX model size in MB versus p95 CPU latency in milliseconds</title>
+              </svg>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Variant</th>
+                    <th class="num">Size (MB)</th>
+                    <th class="num">p50 (ms)</th>
+                    <th class="num">p95 (ms)</th>
+                    <th class="num">FPS</th>
+                    <th class="num">Peak RSS (MB)</th>
+                    <th>ONNX SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody id="pareto-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="footnote-box">
+            <strong>Measurement Scope &amp; Disclosures:</strong>
+            <ul>
+              <li><code>peak_rss_mb</code> (<code>2549.23 MB</code> across all three variants) reflects the shared Colab Python process with PyTorch and DINOv2 already resident in memory, not isolated ONNX Runtime process footprint.</li>
+              <li>Student distillation (<code>distill_cu: 0.0</code>) was scoped to a 4-sample <code>metal_nut</code> export pipeline run for latency/size verification rather than full 6-category distillation.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Colab L4 Training & CU Ledger -->
+      <section class="section" aria-labelledby="sec-ledger-title">
+        <div class="section-head">
+          <div>
+            <h2 id="sec-ledger-title">Colab L4 Training &amp; CU Ledger</h2>
+            <p class="section-desc">
+              Per-category adapter training on <code>colab_l4</code> CUDA (<code>dinov2_vits14</code>, seed <code>42</code>, <code>10</code> epochs, <code>64</code> training samples per category).
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap" style="margin-top: 0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th class="num">Initial Loss</th>
+                  <th class="num">Final Loss</th>
+                  <th class="num">Step Time (s)</th>
+                  <th class="num">Runtime (s)</th>
+                  <th class="num">Est. CU</th>
+                  <th class="num">Actual CU</th>
+                  <th>Checkpoint SHA-256</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+              <tfoot id="ledger-tfoot"></tfoot>
+            </table>
+          </div>
+
+          <div class="footnote-box">
+            <strong>Convergence Note:</strong> <code>pcb2</code> finished epoch 10 at <code>0.9324</code> final loss (highlighted above), more than double the <code>0.2295–0.4024</code> range of the other five categories, consistent with its lower clean AUROC (<code>0.6339</code> patch adapter / <code>0.6709</code> tiled SAHI).
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Interactive Failure Explorer -->
+      <section class="section" aria-labelledby="sec-failures-title">
+        <div class="section-head">
+          <div>
+            <h2 id="sec-failures-title">Failure Explorer (Top 50 Residuals of 627 Logged)</h2>
+            <p class="section-desc">
+              Highest-residual errors from <code>failures.json</code>. <a href="https://github.com/Dash3210/defectops/blob/main/docs/failures.md" target="_blank" rel="noopener noreferrer">docs/failures.md</a> itemizes the <code>top_50</code> logged failures (out of 627 total logged misclassifications) alongside aggregate metrics and calibration analysis in <a href="https://github.com/Dash3210/defectops/blob/main/MODEL_CARD.md" target="_blank" rel="noopener noreferrer">MODEL_CARD.md</a>.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="controls-bar">
+            <div class="control-group">
+              <label class="control-label" for="fail-cat-select">Category</label>
+              <select class="select-input" id="fail-cat-select">
+                <option value="all">All categories</option>
+                <option value="metal_nut">metal_nut</option>
+                <option value="capsule">capsule</option>
+                <option value="cable">cable</option>
+                <option value="tile">tile</option>
+                <option value="pcb1">pcb1</option>
+                <option value="pcb2">pcb2</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="fail-regime-select">Regime</label>
+              <select class="select-input" id="fail-regime-select">
+                <option value="all">All regimes</option>
+                <option value="clean">clean</option>
+                <option value="ood_s1_compound">ood_s1_compound</option>
+                <option value="ood_s2_compound">ood_s2_compound</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="fail-model-select">Model</label>
+              <select class="select-input" id="fail-model-select">
+                <option value="all">All models</option>
+                <option value="dinov2_patch_adapter">dinov2_patch_adapter</option>
+                <option value="dinov2_tiled_sahi">dinov2_tiled_sahi</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">&nbsp;</span>
+              <button type="button" class="btn-ghost" id="fail-reset-btn">Reset filters</button>
+            </div>
+
+            <div class="summary-readout" id="fail-count-readout" style="margin-left: auto; align-self: center;"></div>
+          </div>
+
+          <div class="table-wrap" id="fail-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Relative Path</th>
+                  <th>Category</th>
+                  <th>Regime</th>
+                  <th>Model</th>
+                  <th>Error</th>
+                  <th class="num">Raw Score</th>
+                  <th class="num">Prob Cal</th>
+                  <th class="num">Threshold</th>
+                  <th class="num">Residual</th>
+                </tr>
+              </thead>
+              <tbody id="fail-tbody"></tbody>
+            </table>
+            <div class="empty-state" id="fail-empty" hidden>
+              <p id="fail-empty-text"></p>
+              <button type="button" class="btn-ghost" id="fail-empty-reset">Reset filters</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>DefectOps Static Evaluation Report · Zero external runtime requests</span>
+      <div class="footer-links">
+        <a href="https://github.com/Dash3210/defectops" target="_blank" rel="noopener noreferrer">Repository</a>
+        <a href="https://github.com/Dash3210/defectops/pull/1" target="_blank" rel="noopener noreferrer">PR #1 (Gate Check)</a>
+        <a href="https://github.com/Dash3210/defectops/blob/main/MODEL_CARD.md" target="_blank" rel="noopener noreferrer">MODEL_CARD.md</a>
+        <a href="https://github.com/Dash3210/defectops/blob/main/docs/failures.md" target="_blank" rel="noopener noreferrer">docs/failures.md</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* Verbatim data from artifacts/colab_p3_p4/real_eval.json */
+      const REAL_EVAL_DATA = {
+        "rows": [
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 11, "n_test": 46, "image_auroc": 1.0, "pixel_aupro": 0.9695, "recall_at_5pct_fpr": 1.0, "defect_f1": 0.963, "ece": 0.0372, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 11, "n_test": 46, "image_auroc": 0.9722, "pixel_aupro": 0.913, "recall_at_5pct_fpr": 0.8571, "defect_f1": 0.902, "ece": 0.1063, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 11, "n_test": 46, "image_auroc": 0.8274, "pixel_aupro": 0.6779, "recall_at_5pct_fpr": 0.3571, "defect_f1": 0.8276, "ece": 0.2047, "fpr_at_threshold": 0.3333, "threshold": 1.0},
+          {"category": "metal_nut", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 11, "n_test": 46, "image_auroc": 1.0, "pixel_aupro": 0.9749, "recall_at_5pct_fpr": 1.0, "defect_f1": 0.963, "ece": 0.0293, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "metal_nut", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 11, "n_test": 46, "image_auroc": 0.9702, "pixel_aupro": 0.9425, "recall_at_5pct_fpr": 0.9286, "defect_f1": 0.902, "ece": 0.0741, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "metal_nut", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 11, "n_test": 46, "image_auroc": 0.8155, "pixel_aupro": 0.6892, "recall_at_5pct_fpr": 0.2143, "defect_f1": 0.6047, "ece": 0.1971, "fpr_at_threshold": 0.1111, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 11, "n_test": 47, "image_auroc": 0.7462, "pixel_aupro": 0.7403, "recall_at_5pct_fpr": 0.2857, "defect_f1": 0.55, "ece": 0.0909, "fpr_at_threshold": 0.0526, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 11, "n_test": 47, "image_auroc": 0.4981, "pixel_aupro": 0.543, "recall_at_5pct_fpr": 0.0714, "defect_f1": 0.5769, "ece": 0.2974, "fpr_at_threshold": 0.4737, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 11, "n_test": 47, "image_auroc": 0.5526, "pixel_aupro": 0.0629, "recall_at_5pct_fpr": 0.0, "defect_f1": 0.7467, "ece": 0.4043, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 11, "n_test": 47, "image_auroc": 0.6466, "pixel_aupro": 0.8033, "recall_at_5pct_fpr": 0.25, "defect_f1": 0.5652, "ece": 0.2259, "fpr_at_threshold": 0.2632, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 11, "n_test": 47, "image_auroc": 0.4643, "pixel_aupro": 0.6875, "recall_at_5pct_fpr": 0.1786, "defect_f1": 0.6667, "ece": 0.403, "fpr_at_threshold": 0.8421, "threshold": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 11, "n_test": 47, "image_auroc": 0.3816, "pixel_aupro": 0.171, "recall_at_5pct_fpr": 0.0, "defect_f1": 0.7467, "ece": 0.4043, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.8291, "pixel_aupro": 0.4967, "recall_at_5pct_fpr": 0.5714, "defect_f1": 0.5263, "ece": 0.2419, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.5727, "pixel_aupro": 0.5085, "recall_at_5pct_fpr": 0.3214, "defect_f1": 0.4651, "ece": 0.3959, "fpr_at_threshold": 0.1786, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.4554, "pixel_aupro": 0.1925, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.6667, "ece": 0.5, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.7832, "pixel_aupro": 0.5111, "recall_at_5pct_fpr": 0.5, "defect_f1": 0.4865, "ece": 0.2835, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.6084, "pixel_aupro": 0.5462, "recall_at_5pct_fpr": 0.3214, "defect_f1": 0.4615, "ece": 0.367, "fpr_at_threshold": 0.0714, "threshold": 1.0},
+          {"category": "cable", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.5153, "pixel_aupro": 0.2632, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.6667, "ece": 0.5, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 13, "n_test": 55, "image_auroc": 1.0, "pixel_aupro": 0.9666, "recall_at_5pct_fpr": 1.0, "defect_f1": 1.0, "ece": 0.0, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 13, "n_test": 55, "image_auroc": 0.9907, "pixel_aupro": 0.9257, "recall_at_5pct_fpr": 0.9643, "defect_f1": 0.963, "ece": 0.0532, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 13, "n_test": 55, "image_auroc": 0.7526, "pixel_aupro": 0.315, "recall_at_5pct_fpr": 0.3571, "defect_f1": 0.6747, "ece": 0.4909, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 13, "n_test": 55, "image_auroc": 1.0, "pixel_aupro": 0.9733, "recall_at_5pct_fpr": 1.0, "defect_f1": 1.0, "ece": 0.0, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 13, "n_test": 55, "image_auroc": 0.9828, "pixel_aupro": 0.9503, "recall_at_5pct_fpr": 0.9643, "defect_f1": 0.9818, "ece": 0.0577, "fpr_at_threshold": 0.0, "threshold": 1.0},
+          {"category": "tile", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 13, "n_test": 55, "image_auroc": 0.6614, "pixel_aupro": 0.3226, "recall_at_5pct_fpr": 0.2143, "defect_f1": 0.6747, "ece": 0.4909, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.8699, "pixel_aupro": 0.8838, "recall_at_5pct_fpr": 0.2143, "defect_f1": 0.4615, "ece": 0.0797, "fpr_at_threshold": 0.0714, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.8839, "pixel_aupro": 0.9263, "recall_at_5pct_fpr": 0.3929, "defect_f1": 0.72, "ece": 0.2801, "fpr_at_threshold": 0.1429, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.5599, "pixel_aupro": 0.0064, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.6667, "ece": 0.5, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.8559, "pixel_aupro": 0.8792, "recall_at_5pct_fpr": 0.4286, "defect_f1": 0.7692, "ece": 0.2227, "fpr_at_threshold": 0.1429, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.8533, "pixel_aupro": 0.9242, "recall_at_5pct_fpr": 0.4286, "defect_f1": 0.806, "ece": 0.3402, "fpr_at_threshold": 0.4286, "threshold": 1.0},
+          {"category": "pcb1", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.3916, "pixel_aupro": 0.3329, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.6667, "ece": 0.5, "fpr_at_threshold": 1.0, "threshold": 1.0},
+          {"category": "pcb2", "model": "dinov2_patch_adapter", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.6339, "pixel_aupro": 0.3182, "recall_at_5pct_fpr": 0.1429, "defect_f1": 0.0, "ece": 0.2918, "fpr_at_threshold": 0.0, "threshold": 0.8333},
+          {"category": "pcb2", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.6327, "pixel_aupro": 0.2808, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.0, "ece": 0.1943, "fpr_at_threshold": 0.0, "threshold": 0.8333},
+          {"category": "pcb2", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.6199, "pixel_aupro": 0.1607, "recall_at_5pct_fpr": 0.0, "defect_f1": 0.0, "ece": 0.3333, "fpr_at_threshold": 0.0, "threshold": 0.8333},
+          {"category": "pcb2", "model": "dinov2_tiled_sahi", "regime": "clean", "n_cal": 14, "n_test": 56, "image_auroc": 0.6709, "pixel_aupro": 0.5006, "recall_at_5pct_fpr": 0.1786, "defect_f1": 0.5333, "ece": 0.227, "fpr_at_threshold": 0.1786, "threshold": 1.0},
+          {"category": "pcb2", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.6441, "pixel_aupro": 0.3721, "recall_at_5pct_fpr": 0.1429, "defect_f1": 0.5306, "ece": 0.2708, "fpr_at_threshold": 0.2857, "threshold": 1.0},
+          {"category": "pcb2", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "n_cal": 14, "n_test": 56, "image_auroc": 0.6097, "pixel_aupro": 0.2602, "recall_at_5pct_fpr": 0.0357, "defect_f1": 0.6667, "ece": 0.5, "fpr_at_threshold": 1.0, "threshold": 1.0}
+        ],
+        "p3_cu_total": 0.0777
+      };
+
+      /* Verbatim benchmark rows from artifacts/colab_p3_p4/p3_p4_summary.json */
+      const ONNX_BENCH = {
+        "schema_version": "1.0",
+        "hardware_tag": "Linux-x86_64-CPU",
+        "image_size": 224,
+        "warmup_runs": 5,
+        "timed_runs": 30,
+        "distill_cu": 0.0,
+        "rows": [
+          {"variant": "student_fp32", "onnx_sha256": "c277648a4009969ec55bd552bd548a92d3e7e87a42440bf062eb789271269e99", "model_size_mb": 0.2227611541748047, "p50_ms": 6.531112499999381, "p95_ms": 6.6635300500422545, "fps": 153.01336331476998, "peak_rss_mb": 2549.2265625, "hardware_tag": "Linux-x86_64-CPU"},
+          {"variant": "student_fp16", "onnx_sha256": "bff10f4517ee9dd198c5344d69a270efad275a68f16cdee842f338865932292f", "model_size_mb": 0.12290191650390625, "p50_ms": 6.435020499964139, "p95_ms": 6.603188300061902, "fps": 155.12914346035907, "peak_rss_mb": 2549.2265625, "hardware_tag": "Linux-x86_64-CPU"},
+          {"variant": "student_int8", "onnx_sha256": "b475dfa2c10b906b6852a341d27d964312cd3b34a5b6e9e230ac162a3623e550", "model_size_mb": 0.11470699310302734, "p50_ms": 6.213186499962831, "p95_ms": 6.358874850019447, "fps": 160.92545094138526, "peak_rss_mb": 2549.2265625, "hardware_tag": "Linux-x86_64-CPU"}
+        ]
+      };
+
+      /* Verbatim training ledger from artifacts/checkpoints/p3_dinov2/*_train_summary.json */
+      const TRAIN_LEDGER = [
+        {"category": "metal_nut", "initial_loss": 2.1142644062638283, "final_loss": 0.24988542404025793, "step_time_sec": 0.060357576937498436, "runtime_sec": 9.252975191000019, "estimated_full_run_cu": 0.0129, "actual_cu_spent": 0.0124, "checkpoint_sha256": "e02e16ce1f8989e1fb0a1a5f5d134b41eb7b3f4236949b6e94324085060578f0"},
+        {"category": "capsule", "initial_loss": 2.1030600517988205, "final_loss": 0.22953171096742153, "step_time_sec": 0.05905237843749944, "runtime_sec": 9.242674848999968, "estimated_full_run_cu": 0.0127, "actual_cu_spent": 0.0124, "checkpoint_sha256": "ddffadd041369890829490f85bc1d2134ae5d002b5f156cef9d1db3fc1993413"},
+        {"category": "cable", "initial_loss": 2.126601494848728, "final_loss": 0.27539051696658134, "step_time_sec": 0.05865006399999828, "runtime_sec": 9.214359711000043, "estimated_full_run_cu": 0.0126, "actual_cu_spent": 0.0123, "checkpoint_sha256": "c17a10ea0be3b0eb8aa0166aee2c6d6eb04cf12c33b24e5574822c9038875a3f"},
+        {"category": "tile", "initial_loss": 2.0453813821077347, "final_loss": 0.24419392691925168, "step_time_sec": 0.05942435412499947, "runtime_sec": 9.303176613000005, "estimated_full_run_cu": 0.0127, "actual_cu_spent": 0.0125, "checkpoint_sha256": "2b26fd5f2f1cc30f9318e9558bcac5a47be9deb45dc376e8a4c02a071f0a20c2"},
+        {"category": "pcb1", "initial_loss": 2.1021223217248917, "final_loss": 0.402434004470706, "step_time_sec": 0.058981025874999204, "runtime_sec": 9.312817214000006, "estimated_full_run_cu": 0.0126, "actual_cu_spent": 0.0125, "checkpoint_sha256": "aa8ff981d3a2efd35ef94e89d6c08e524d41729996483712bfa05a2671f97d37"},
+        {"category": "pcb2", "initial_loss": 2.0752113461494446, "final_loss": 0.9324373304843903, "step_time_sec": 0.058651086437500055, "runtime_sec": 9.236952024999937, "estimated_full_run_cu": 0.0126, "actual_cu_spent": 0.0124, "checkpoint_sha256": "d22156fe76a032a7452f44faac1bebee4afcda8fe6e9bd43fbb3c9172e7fe9d8"}
+      ];
+
+      /* Verbatim top_50 failures from artifacts/colab_p3_p4/failures.json */
+      const FAILURES_DATA = {
+        "total_failures": 627,
+        "top_50": [
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/006.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.02, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.2456, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/012.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0483, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/015.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0679, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/016.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0869, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/017.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.054, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/017.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.441, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "metal_nut", "model": "dinov2_tiled_sahi", "regime": "ood_s2_compound", "relpath": "metal_nut/test/good/018.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9354, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "clean", "relpath": "capsule/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0169, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/004.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.1131, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/005.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0415, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/009.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.3858, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.1398, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/011.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0351, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/012.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.014, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/013.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0092, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/019.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0199, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s1_compound", "relpath": "capsule/test/good/020.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.03, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/004.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9495, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/005.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.8839, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/006.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9138, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/007.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9598, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/008.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9417, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/009.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9622, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9754, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/011.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9136, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/012.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9675, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/013.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9229, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/014.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9428, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/015.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9639, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/016.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9234, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/017.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9572, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/018.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9502, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/019.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9542, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/020.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9266, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/021.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9315, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_patch_adapter", "regime": "ood_s2_compound", "relpath": "capsule/test/good/022.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.9689, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "relpath": "capsule/test/good/005.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.5182, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "relpath": "capsule/test/good/006.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0527, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "relpath": "capsule/test/good/009.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.6264, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "relpath": "capsule/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.071, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "clean", "relpath": "capsule/test/good/017.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0587, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/004.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.2129, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/005.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.399, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/006.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0964, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/009.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.3858, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/010.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.472, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/011.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.5005, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/012.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.0926, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0},
+          {"category": "capsule", "model": "dinov2_tiled_sahi", "regime": "ood_s1_compound", "relpath": "capsule/test/good/013.png", "label": 0, "pred": 1, "error_type": "FP", "raw_score": 0.3701, "prob_cal": 1.0, "threshold": 1.0, "residual": 1.0}
+        ]
+      };
+
+      const CATEGORIES = ["metal_nut", "capsule", "cable", "tile", "pcb1", "pcb2"];
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      const METRIC_META = {
+        image_auroc: { label: "Image AUROC", lowerBetter: false, colIndex: 3 },
+        pixel_aupro: { label: "Pixel AUPRO", lowerBetter: false, colIndex: 4 },
+        recall_at_5pct_fpr: { label: "Recall @ 5% FPR", lowerBetter: false, colIndex: 5 },
+        ece: { label: "ECE", lowerBetter: true, colIndex: 7 }
+      };
+
+      let activeRegime = "clean";
+      let activeMetric = "image_auroc";
+
+      function el(tag, attrs, text) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const key in attrs) {
+            if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+              node.setAttribute(key, attrs[key]);
+            }
+          }
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function svgEl(tag, attrs, text) {
+        const node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          for (const key in attrs) {
+            if (Object.prototype.hasOwnProperty.call(attrs, key)) {
+              node.setAttribute(key, String(attrs[key]));
+            }
+          }
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      function fmt(val, digits) {
+        return Number(val).toFixed(digits === undefined ? 4 : digits);
+      }
+
+      function shortSha(sha) {
+        return sha ? sha.slice(0, 12) + "..." : "-";
+      }
+
+      function renderAblation() {
+        const meta = METRIC_META[activeMetric];
+        const rows = REAL_EVAL_DATA.rows.filter(function (r) {
+          return r.regime === activeRegime;
+        });
+
+        const byCat = {};
+        CATEGORIES.forEach(function (cat) {
+          byCat[cat] = {
+            adapter: rows.find(function (r) { return r.category === cat && r.model === "dinov2_patch_adapter"; }),
+            sahi: rows.find(function (r) { return r.category === cat && r.model === "dinov2_tiled_sahi"; })
+          };
+        });
+
+        // Compute means
+        let sumA = 0;
+        let sumS = 0;
+        CATEGORIES.forEach(function (cat) {
+          sumA += byCat[cat].adapter[activeMetric];
+          sumS += byCat[cat].sahi[activeMetric];
+        });
+        const meanA = sumA / CATEGORIES.length;
+        const meanS = sumS / CATEGORIES.length;
+        const summaryEl = document.getElementById("ablation-summary");
+        summaryEl.textContent =
+          "Mean " + meta.label + ": patch_adapter " + fmt(meanA, 4) + " vs tiled_sahi " + fmt(meanS, 4);
+
+        // Render SVG grouped bar chart
+        const svg = document.getElementById("ablation-svg");
+        const children = [];
+        const titleNode = svgEl("title", { id: "ablation-svg-title" },
+          "Grouped bar chart for " + activeRegime + " regime showing " + meta.label);
+        children.push(titleNode);
+
+        const W = 840;
+        const H = 310;
+        const padL = 54;
+        const padR = 20;
+        const padT = 26;
+        const padB = 46;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const maxVal = activeMetric === "ece" ? 0.6 : 1.0;
+        const ticks = activeMetric === "ece" ? [0, 0.15, 0.30, 0.45, 0.60] : [0, 0.25, 0.50, 0.75, 1.00];
+
+        // Gridlines & Y-axis labels
+        ticks.forEach(function (t) {
+          const y = padT + plotH - (t / maxVal) * plotH;
+          children.push(svgEl("line", {
+            x1: padL,
+            y1: y.toFixed(1),
+            x2: W - padR,
+            y2: y.toFixed(1),
+            stroke: t === 0 ? "#2b323c" : "rgba(230,237,243,0.07)",
+            "stroke-width": 1
+          }));
+          children.push(svgEl("text", {
+            x: padL - 10,
+            y: (y + 4).toFixed(1),
+            "text-anchor": "end",
+            fill: "#8b949e",
+            "font-size": 11,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, t.toFixed(2)));
+        });
+
+        const groupW = plotW / CATEGORIES.length;
+        const barW = Math.min(34, groupW * 0.28);
+        const gap = 8;
+
+        CATEGORIES.forEach(function (cat, idx) {
+          const cx = padL + idx * groupW + groupW / 2;
+          const aRow = byCat[cat].adapter;
+          const sRow = byCat[cat].sahi;
+          const aVal = aRow[activeMetric];
+          const sVal = sRow[activeMetric];
+
+          const aH = Math.max(2, (aVal / maxVal) * plotH);
+          const sH = Math.max(2, (sVal / maxVal) * plotH);
+          const aX = cx - barW - gap / 2;
+          const sX = cx + gap / 2;
+          const aY = padT + plotH - aH;
+          const sY = padT + plotH - sH;
+
+          const barA = svgEl("rect", {
+            x: aX.toFixed(1),
+            y: aY.toFixed(1),
+            width: barW.toFixed(1),
+            height: aH.toFixed(1),
+            rx: 3,
+            fill: "#d9923b"
+          });
+          barA.appendChild(svgEl("title", null, cat + " · dinov2_patch_adapter · " + meta.label + ": " + fmt(aVal, 4)));
+          children.push(barA);
+
+          const barS = svgEl("rect", {
+            x: sX.toFixed(1),
+            y: sY.toFixed(1),
+            width: barW.toFixed(1),
+            height: sH.toFixed(1),
+            rx: 3,
+            fill: "#6c7888"
+          });
+          barS.appendChild(svgEl("title", null, cat + " · dinov2_tiled_sahi · " + meta.label + ": " + fmt(sVal, 4)));
+          children.push(barS);
+
+          // Value labels above bars
+          children.push(svgEl("text", {
+            x: (aX + barW / 2).toFixed(1),
+            y: Math.max(14, aY - 6).toFixed(1),
+            "text-anchor": "middle",
+            fill: "#e6edf3",
+            "font-size": 10.5,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, aVal.toFixed(2)));
+
+          children.push(svgEl("text", {
+            x: (sX + barW / 2).toFixed(1),
+            y: Math.max(14, sY - 6).toFixed(1),
+            "text-anchor": "middle",
+            fill: "#b7c0ca",
+            "font-size": 10.5,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, sVal.toFixed(2)));
+
+          // Category label
+          children.push(svgEl("text", {
+            x: cx.toFixed(1),
+            y: H - 18,
+            "text-anchor": "middle",
+            fill: "#e6edf3",
+            "font-size": 12,
+            "font-weight": 500,
+            "font-family": "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+          }, cat));
+        });
+
+        svg.replaceChildren.apply(svg, children);
+
+        // Render table
+        const tbody = document.getElementById("ablation-tbody");
+        const frag = document.createDocumentFragment();
+
+        CATEGORIES.forEach(function (cat) {
+          const aRow = byCat[cat].adapter;
+          const sRow = byCat[cat].sahi;
+          const aVal = aRow[activeMetric];
+          const sVal = sRow[activeMetric];
+          const aWins = meta.lowerBetter ? aVal < sVal : aVal > sVal;
+          const sWins = meta.lowerBetter ? sVal < aVal : sVal > aVal;
+          const pair = [
+            { row: aRow, wins: aWins },
+            { row: sRow, wins: sWins }
+          ];
+
+          pair.forEach(function (item) {
+            const r = item.row;
+            const tr = el("tr", item.wins ? { class: "row-winner" } : null);
+
+            tr.appendChild(el("td", { class: "cat-cell" }, r.category));
+            const modelTd = el("td", { class: "model-cell" });
+            modelTd.appendChild(el("span", null, r.model));
+            if (item.wins) {
+              modelTd.appendChild(document.createTextNode(" "));
+              modelTd.appendChild(el("span", { class: "badge badge--pass" }, "best"));
+            }
+            tr.appendChild(modelTd);
+            tr.appendChild(el("td", { class: "num" }, r.n_cal + " / " + r.n_test));
+
+            const metricCols = [
+              { key: "image_auroc", val: fmt(r.image_auroc, 4) },
+              { key: "pixel_aupro", val: fmt(r.pixel_aupro, 4) },
+              { key: "recall_at_5pct_fpr", val: fmt(r.recall_at_5pct_fpr, 4) },
+              { key: "defect_f1", val: fmt(r.defect_f1, 4) },
+              { key: "ece", val: fmt(r.ece, 4) },
+              { key: "fpr_at_threshold", val: fmt(r.fpr_at_threshold, 4) },
+              { key: "threshold", val: fmt(r.threshold, 4) }
+            ];
+
+            metricCols.forEach(function (col) {
+              const cls = ["num"];
+              if (col.key === activeMetric && item.wins) {
+                cls.push("metric-active");
+              }
+              tr.appendChild(el("td", { class: cls.join(" ") }, col.val));
+            });
+
+            frag.appendChild(tr);
+          });
+        });
+
+        tbody.replaceChildren(frag);
+      }
+
+      function renderPareto() {
+        const rows = ONNX_BENCH.rows;
+        const svg = document.getElementById("pareto-svg");
+        const children = [];
+        children.push(svgEl("title", { id: "pareto-svg-title" },
+          "ONNX student quantization Pareto chart: model size MB vs p95 CPU latency ms"));
+
+        const W = 480;
+        const H = 280;
+        const padL = 56;
+        const padR = 26;
+        const padT = 24;
+        const padB = 46;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+
+        const minX = 0.08;
+        const maxX = 0.25;
+        const minY = 6.1;
+        const maxY = 6.8;
+
+        function scaleX(mb) {
+          return padL + ((mb - minX) / (maxX - minX)) * plotW;
+        }
+        function scaleY(ms) {
+          return padT + plotH - ((ms - minY) / (maxY - minY)) * plotH;
+        }
+
+        // Y gridlines
+        [6.2, 6.4, 6.6, 6.8].forEach(function (ms) {
+          const y = scaleY(ms);
+          children.push(svgEl("line", {
+            x1: padL, y1: y.toFixed(1), x2: W - padR, y2: y.toFixed(1),
+            stroke: "rgba(230,237,243,0.08)", "stroke-width": 1
+          }));
+          children.push(svgEl("text", {
+            x: padL - 8, y: (y + 4).toFixed(1),
+            "text-anchor": "end", fill: "#8b949e", "font-size": 11,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, ms.toFixed(1)));
+        });
+
+        // X gridlines
+        [0.10, 0.15, 0.20, 0.25].forEach(function (mb) {
+          const x = scaleX(mb);
+          children.push(svgEl("line", {
+            x1: x.toFixed(1), y1: padT, x2: x.toFixed(1), y2: padT + plotH,
+            stroke: "rgba(230,237,243,0.08)", "stroke-width": 1
+          }));
+          children.push(svgEl("text", {
+            x: x.toFixed(1), y: padT + plotH + 18,
+            "text-anchor": "middle", fill: "#8b949e", "font-size": 11,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, mb.toFixed(2)));
+        });
+
+        // Axis borders & titles
+        children.push(svgEl("line", {
+          x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH,
+          stroke: "#2b323c", "stroke-width": 1
+        }));
+        children.push(svgEl("line", {
+          x1: padL, y1: padT, x2: padL, y2: padT + plotH,
+          stroke: "#2b323c", "stroke-width": 1
+        }));
+        children.push(svgEl("text", {
+          x: padL + plotW / 2, y: H - 8,
+          "text-anchor": "middle", fill: "#8b949e", "font-size": 11.5
+        }, "Model Size (MB)"));
+        children.push(svgEl("text", {
+          x: 16, y: padT + plotH / 2,
+          transform: "rotate(-90 16 " + (padT + plotH / 2) + ")",
+          "text-anchor": "middle", fill: "#8b949e", "font-size": 11.5
+        }, "p95 Latency (ms)"));
+
+        // Pareto polyline (INT8 -> FP16 -> FP32)
+        const sorted = rows.slice().sort(function (a, b) { return a.model_size_mb - b.model_size_mb; });
+        const pts = sorted.map(function (r) {
+          return scaleX(r.model_size_mb).toFixed(1) + "," + scaleY(r.p95_ms).toFixed(1);
+        }).join(" ");
+        children.push(svgEl("polyline", {
+          points: pts,
+          fill: "none",
+          stroke: "#d9923b",
+          "stroke-width": 2,
+          "stroke-dasharray": "4 3"
+        }));
+
+        // Points + annotations
+        sorted.forEach(function (r) {
+          const cx = scaleX(r.model_size_mb);
+          const cy = scaleY(r.p95_ms);
+          const isInt8 = r.variant === "student_int8";
+          const label = r.variant.replace("student_", "").toUpperCase();
+
+          const dot = svgEl("circle", {
+            cx: cx.toFixed(1),
+            cy: cy.toFixed(1),
+            r: isInt8 ? 6.5 : 5.5,
+            fill: isInt8 ? "#3fb950" : "#d9923b",
+            stroke: "#111418",
+            "stroke-width": 2
+          });
+          dot.appendChild(svgEl("title", null,
+            r.variant + ": " + r.model_size_mb.toFixed(3) + " MB, " + r.p95_ms.toFixed(2) + " ms p95, " + r.fps.toFixed(2) + " FPS"));
+          children.push(dot);
+
+          const anchor = r.variant === "student_fp32" ? "end" : "start";
+          const dx = r.variant === "student_fp32" ? -10 : 10;
+          const dy = r.variant === "student_fp16" ? 16 : -10;
+
+          children.push(svgEl("text", {
+            x: (cx + dx).toFixed(1),
+            y: (cy + dy).toFixed(1),
+            "text-anchor": anchor,
+            fill: isInt8 ? "#3fb950" : "#e6edf3",
+            "font-size": 11.5,
+            "font-weight": 600,
+            "font-family": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+          }, label + " (" + r.fps.toFixed(1) + " FPS)"));
+        });
+
+        svg.replaceChildren.apply(svg, children);
+
+        // Render Pareto table
+        const tbody = document.getElementById("pareto-tbody");
+        const frag = document.createDocumentFragment();
+        rows.forEach(function (r) {
+          const isBest = r.variant === "student_int8";
+          const tr = el("tr", isBest ? { class: "row-winner" } : null);
+          const vTd = el("td", { class: "cat-cell" }, r.variant);
+          if (isBest) {
+            vTd.appendChild(document.createTextNode(" "));
+            vTd.appendChild(el("span", { class: "badge badge--pass" }, "fastest"));
+          }
+          tr.appendChild(vTd);
+          tr.appendChild(el("td", { class: "num" }, r.model_size_mb.toFixed(3)));
+          tr.appendChild(el("td", { class: "num" }, r.p50_ms.toFixed(2)));
+          tr.appendChild(el("td", { class: "num" + (isBest ? " metric-active" : "") }, r.p95_ms.toFixed(2)));
+          tr.appendChild(el("td", { class: "num" + (isBest ? " metric-active" : "") }, r.fps.toFixed(2)));
+          tr.appendChild(el("td", { class: "num" }, r.peak_rss_mb.toFixed(2)));
+          const shaTd = el("td", { class: "mono", title: r.onnx_sha256 }, shortSha(r.onnx_sha256));
+          tr.appendChild(shaTd);
+          frag.appendChild(tr);
+        });
+        tbody.replaceChildren(frag);
+      }
+
+      function renderLedger() {
+        const tbody = document.getElementById("ledger-tbody");
+        const tfoot = document.getElementById("ledger-tfoot");
+        const frag = document.createDocumentFragment();
+
+        let totalRuntime = 0;
+        let totalEstCu = 0;
+        let totalActualCu = 0;
+
+        TRAIN_LEDGER.forEach(function (r) {
+          totalRuntime += r.runtime_sec;
+          totalEstCu += r.estimated_full_run_cu;
+          totalActualCu += r.actual_cu_spent;
+
+          const isWarn = r.category === "pcb2";
+          const tr = el("tr", isWarn ? { class: "row-warn" } : null);
+          const catTd = el("td", { class: "cat-cell" }, r.category);
+          if (isWarn) {
+            catTd.appendChild(document.createTextNode(" "));
+            catTd.appendChild(el("span", { class: "badge badge--warn" }, "high loss"));
+          }
+          tr.appendChild(catTd);
+          tr.appendChild(el("td", { class: "num" }, r.initial_loss.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" + (isWarn ? " loss-warn" : "") }, r.final_loss.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.step_time_sec.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.runtime_sec.toFixed(2)));
+          tr.appendChild(el("td", { class: "num" }, r.estimated_full_run_cu.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.actual_cu_spent.toFixed(4)));
+          tr.appendChild(el("td", { class: "mono", title: r.checkpoint_sha256 }, shortSha(r.checkpoint_sha256)));
+          frag.appendChild(tr);
+        });
+        tbody.replaceChildren(frag);
+
+        const footRow = el("tr");
+        footRow.appendChild(el("td", null, "Total (6 train jobs · P3 total 0.0777 CU pre-flight + train)"));
+        footRow.appendChild(el("td", { class: "num" }, "-"));
+        footRow.appendChild(el("td", { class: "num" }, "-"));
+        footRow.appendChild(el("td", { class: "num" }, "-"));
+        footRow.appendChild(el("td", { class: "num" }, totalRuntime.toFixed(2)));
+        footRow.appendChild(el("td", { class: "num" }, totalEstCu.toFixed(4)));
+        footRow.appendChild(el("td", { class: "num" }, totalActualCu.toFixed(4)));
+        footRow.appendChild(el("td", { class: "mono" }, "Budget: 350.0000 CU"));
+        tfoot.replaceChildren(footRow);
+      }
+
+      function renderFailures() {
+        const catFilter = document.getElementById("fail-cat-select").value;
+        const regimeFilter = document.getElementById("fail-regime-select").value;
+        const modelFilter = document.getElementById("fail-model-select").value;
+
+        const filtered = FAILURES_DATA.top_50.filter(function (row) {
+          if (catFilter !== "all" && row.category !== catFilter) return false;
+          if (regimeFilter !== "all" && row.regime !== regimeFilter) return false;
+          if (modelFilter !== "all" && row.model !== modelFilter) return false;
+          return true;
+        });
+
+        const readout = document.getElementById("fail-count-readout");
+        readout.textContent = "Showing " + filtered.length + " of " + FAILURES_DATA.top_50.length + " top residuals (" + FAILURES_DATA.total_failures + " total logged)";
+
+        const tbody = document.getElementById("fail-tbody");
+        const emptyBox = document.getElementById("fail-empty");
+        const emptyText = document.getElementById("fail-empty-text");
+
+        if (filtered.length === 0) {
+          tbody.replaceChildren();
+          emptyText.textContent =
+            "0 records match the current filter inside top_50 (top_50 contains metal_nut and capsule high-residual FP rows; docs/failures.md itemizes only top_50 of " +
+            FAILURES_DATA.total_failures + " total logged misclassifications, with the rest summarized via aggregate real_eval.json metrics).";
+          emptyBox.hidden = false;
+          return;
+        }
+
+        emptyBox.hidden = true;
+        const frag = document.createDocumentFragment();
+        filtered.forEach(function (r) {
+          const tr = el("tr");
+          tr.appendChild(el("td", { class: "path-cell", title: r.relpath }, r.relpath));
+          tr.appendChild(el("td", { class: "cat-cell" }, r.category));
+          tr.appendChild(el("td", { class: "mono" }, r.regime));
+          tr.appendChild(el("td", { class: "mono" }, r.model));
+
+          const errTd = el("td");
+          errTd.appendChild(el("span", { class: "badge badge--fail" }, r.error_type));
+          tr.appendChild(errTd);
+
+          tr.appendChild(el("td", { class: "num" }, r.raw_score.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.prob_cal.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.threshold.toFixed(4)));
+          tr.appendChild(el("td", { class: "num" }, r.residual.toFixed(4)));
+          frag.appendChild(tr);
+        });
+        tbody.replaceChildren(frag);
+      }
+
+      function bindControls() {
+        const regimeButtons = document.querySelectorAll("#regime-buttons .seg-btn");
+        regimeButtons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            activeRegime = btn.getAttribute("data-regime");
+            regimeButtons.forEach(function (b) {
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            renderAblation();
+          });
+        });
+
+        const metricButtons = document.querySelectorAll("#metric-buttons .seg-btn");
+        metricButtons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            activeMetric = btn.getAttribute("data-metric");
+            metricButtons.forEach(function (b) {
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            renderAblation();
+          });
+        });
+
+        document.getElementById("fail-cat-select").addEventListener("change", renderFailures);
+        document.getElementById("fail-regime-select").addEventListener("change", renderFailures);
+        document.getElementById("fail-model-select").addEventListener("change", renderFailures);
+
+        function resetFailures() {
+          document.getElementById("fail-cat-select").value = "all";
+          document.getElementById("fail-regime-select").value = "all";
+          document.getElementById("fail-model-select").value = "all";
+          renderFailures();
+        }
+        document.getElementById("fail-reset-btn").addEventListener("click", resetFailures);
+        document.getElementById("fail-empty-reset").addEventListener("click", resetFailures);
+      }
+
+      bindControls();
+      renderAblation();
+      renderPareto();
+      renderLedger();
+      renderFailures();
+    })();
+  </script>
+</body>
+</html>

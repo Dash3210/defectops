@@ -1,0 +1,371 @@
+{
+  "p3_rows": [
+    {
+      "category": "metal_nut",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.4673,
+      "recall5": 1.0,
+      "ece": 0.134
+    },
+    {
+      "category": "metal_nut",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 0.75,
+      "aupro": 0.5589,
+      "recall5": 0.5,
+      "ece": 0.4304
+    },
+    {
+      "category": "metal_nut",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 0.5,
+      "aupro": 0.8686,
+      "recall5": 0.5,
+      "ece": 0.314
+    },
+    {
+      "category": "metal_nut",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.4524,
+      "recall5": 1.0,
+      "ece": 0.135
+    },
+    {
+      "category": "metal_nut",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 1.0,
+      "aupro": 0.8809,
+      "recall5": 1.0,
+      "ece": 0.0894
+    },
+    {
+      "category": "metal_nut",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 0.5,
+      "aupro": 0.8523,
+      "recall5": 0.5,
+      "ece": 0.3985
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 0.25,
+      "aupro": 0.0741,
+      "recall5": 0.0,
+      "ece": 0.596
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 0.5,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.25
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 0.5,
+      "aupro": 0.0,
+      "recall5": 0.0,
+      "ece": 0.25
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.0519,
+      "recall5": 1.0,
+      "ece": 0.25
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 1.0,
+      "aupro": 0.0,
+      "recall5": 1.0,
+      "ece": 0.5
+    },
+    {
+      "category": "capsule",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 0.75,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.305
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.9684,
+      "recall5": 1.0,
+      "ece": 0.0
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 0.75,
+      "aupro": 0.7313,
+      "recall5": 0.5,
+      "ece": 0.4411
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 0.75,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.5
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.986,
+      "recall5": 1.0,
+      "ece": 0.0
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 0.75,
+      "aupro": 0.9669,
+      "recall5": 0.5,
+      "ece": 0.2748
+    },
+    {
+      "category": "cable",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 0.0,
+      "aupro": 0.0,
+      "recall5": 0.0,
+      "ece": 0.5
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.6288,
+      "recall5": 1.0,
+      "ece": 0.0048
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 1.0,
+      "aupro": 0.5243,
+      "recall5": 1.0,
+      "ece": 0.0861
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 1.0,
+      "aupro": 0.3846,
+      "recall5": 1.0,
+      "ece": 0.417
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.7558,
+      "recall5": 1.0,
+      "ece": 0.0
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 1.0,
+      "aupro": 0.8423,
+      "recall5": 1.0,
+      "ece": 0.0247
+    },
+    {
+      "category": "tile",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 1.0,
+      "aupro": 0.3388,
+      "recall5": 1.0,
+      "ece": 0.3553
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 0.5,
+      "aupro": 0.0044,
+      "recall5": 0.5,
+      "ece": 0.4126
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 0.75,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.2173
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 1.0,
+      "aupro": 0.0,
+      "recall5": 1.0,
+      "ece": 0.5
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 0.0,
+      "aupro": 0.0156,
+      "recall5": 0.0,
+      "ece": 0.0
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 0.25,
+      "aupro": 0.0,
+      "recall5": 0.0,
+      "ece": 0.0
+    },
+    {
+      "category": "pcb1",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 0.75,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.0
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_patch_adapter",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.7016,
+      "recall5": 1.0,
+      "ece": 0.0
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s1_compound",
+      "auroc": 0.75,
+      "aupro": 0.1085,
+      "recall5": 0.5,
+      "ece": 0.3378
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_patch_adapter",
+      "regime": "ood_s2_compound",
+      "auroc": 1.0,
+      "aupro": 0.0,
+      "recall5": 1.0,
+      "ece": 0.5
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_tiled_sahi",
+      "regime": "clean",
+      "auroc": 1.0,
+      "aupro": 0.7703,
+      "recall5": 1.0,
+      "ece": 0.2475
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s1_compound",
+      "auroc": 0.5,
+      "aupro": 0.4632,
+      "recall5": 0.5,
+      "ece": 0.2878
+    },
+    {
+      "category": "pcb2",
+      "model": "dinov2_tiled_sahi",
+      "regime": "ood_s2_compound",
+      "auroc": 0.75,
+      "aupro": 0.0,
+      "recall5": 0.5,
+      "ece": 0.5
+    }
+  ],
+  "distill_cu": 0.0,
+  "bench": {
+    "schema_version": "1.0",
+    "hardware_tag": "Linux-x86_64-CPU",
+    "image_size": 224,
+    "warmup_runs": 5,
+    "timed_runs": 30,
+    "rows": [
+      {
+        "variant": "student_fp32",
+        "onnx_path": "/content/defectops/artifacts/colab_p3_p4/onnx/student_fp32.onnx",
+        "onnx_sha256": "c277648a4009969ec55bd552bd548a92d3e7e87a42440bf062eb789271269e99",
+        "model_size_mb": 0.2227611541748047,
+        "p50_ms": 6.531112499999381,
+        "p95_ms": 6.6635300500422545,
+        "fps": 153.01336331476998,
+        "peak_rss_mb": 2549.2265625,
+        "hardware_tag": "Linux-x86_64-CPU"
+      },
+      {
+        "variant": "student_fp16",
+        "onnx_path": "/content/defectops/artifacts/colab_p3_p4/onnx/student_fp16.onnx",
+        "onnx_sha256": "bff10f4517ee9dd198c5344d69a270efad275a68f16cdee842f338865932292f",
+        "model_size_mb": 0.12290191650390625,
+        "p50_ms": 6.435020499964139,
+        "p95_ms": 6.603188300061902,
+        "fps": 155.12914346035907,
+        "peak_rss_mb": 2549.2265625,
+        "hardware_tag": "Linux-x86_64-CPU"
+      },
+      {
+        "variant": "student_int8",
+        "onnx_path": "/content/defectops/artifacts/colab_p3_p4/onnx/student_int8.onnx",
+        "onnx_sha256": "b475dfa2c10b906b6852a341d27d964312cd3b34a5b6e9e230ac162a3623e550",
+        "model_size_mb": 0.11470699310302734,
+        "p50_ms": 6.213186499962831,
+        "p95_ms": 6.358874850019447,
+        "fps": 160.92545094138526,
+        "peak_rss_mb": 2549.2265625,
+        "hardware_tag": "Linux-x86_64-CPU"
+      }
+    ]
+  }
+}
