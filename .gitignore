@@ -39,3 +39,9 @@ artifacts/colab_p3_p4/ckpt/
 *.onnx
 *.pt
 artifacts/serve/
+
+# Colab v2 binaries (never commit; JSON provenance in artifacts/v2_real/*.json stays tracked)
+defectops_v2_results.zip
+artifacts/v2_real/onnx/
+artifacts/v2_real/ckpt/
+

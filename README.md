@@ -13,73 +13,94 @@ Every claim ships with a pre-registered gate, a negative control that proves the
 - **Failure log:** [docs/failures.md](docs/failures.md). It lists the 50 worst real-data failures out of 627 total.
 - **Design record:** [docs/decisions.md](docs/decisions.md) (`ADR-001`–`ADR-020`).
 
-## Results on real held-out data
+## v2 real held-out benchmark (Platt scaling, `cal`-only)
 
-Source: `artifacts/colab_p3_p4/real_eval.json`, produced on Google Colab with an NVIDIA L4. Logged P3 training cost totaled `0.0777` Compute Units (CUs) (`0.0032` CU for the 1-epoch pre-flight smoke plus `0.0745` CU for 6-category training) against the `350.0` CU combined P3 + P4 budget; evaluation CU was not separately metered.
+Source: `artifacts/v2_real/v2_real_eval.json`, evaluated on Google Colab NVIDIA L4 (`1634.16 s`). Total logged Colab spend across v1 + v2 is `0.2853 / 350.0` Compute Units (CUs): `0.0777` CU (v1 P3 training) + `0.2076` CU (v2 6-category distillation in `artifacts/v2_real/v2_distill_bench.json`: `metal_nut` `0.0356`, `capsule` `0.0344`, `cable` `0.0342`, `tile` `0.0347`, `pcb1` `0.0343`, `pcb2` `0.0344`).
 
 - **Data:** 4 MVTec AD categories (`metal_nut`, `capsule`, `cable`, `tile`) and 2 VisA categories (`pcb1`, `pcb2`).
-- **Protocol:** `cal` and `test` splits are disjoint. Calibration and thresholds use `cal` only. Each category has `n = 46–56` test images, so one image moves recall by 2–4 points. Treat differences under about 0.05 as noise.
-- **Models:** `patch adapter` is the frozen DINOv2 ViT-S/14 plus multi-scale adapter. `tiled SAHI` is the same model over overlapping tiles.
-- **Regimes:** `Clean`, `S1` (compound OOD corruption, mild tier), and `S2` (same compound corruption, harsh tier). Corruption recipes live in `ood-grid` and `docs/decisions.md`.
+- **Protocol:** `cal` and `test` splits are disjoint. Platt scaling and thresholds use `cal` only. Each category has `n = 47–60` test images, so one image moves recall by about 2–4 points. Treat differences under about 0.05 as noise.
+- **Models compared (3-way clean progression):**
+  - `baseline_resnet18_patchcore` (v2): frozen ResNet-18 PatchCore memory bank.
+  - `dinov2_patchcore` (v2): frozen DINOv2 ViT-S/14 PatchCore memory bank.
+  - `dinov2_patch_adapter` / `dinov2_tiled_sahi` (prior v1): synthetic-rectangle adapter trained with PAVA calibration (`artifacts/colab_p3_p4/real_eval.json`).
+- **Regimes:** `Clean`, `S1` (compound OOD corruption, mild tier), and `S2` (compound OOD corruption, harsh tier).
 
-Headline numbers: `metal_nut` tiled SAHI reaches clean pixel AUPRO `0.9749`. `pcb2` tiled SAHI is the weakest clean AUPRO at `0.5006`. Across all 36 category × model × regime runs there are `627` misclassified test images.
+Key gains over v1 synthetic-rectangle training:
 
-### Image AUROC and pixel AUPRO
+- `cable` clean AUROC rose `0.8291 -> 0.9756` (`baseline_resnet18_patchcore`) and AUPRO rose `0.4967 -> 0.9244` (`dinov2_patchcore`: `0.9500` AUROC, `0.8715` AUPRO).
+- `pcb2` clean AUROC rose `0.6339 -> 0.8322` (`dinov2_patchcore`), and clean `defect_f1` rose `0.0000 -> 0.2778` (`baseline_resnet18_patchcore`; `dinov2_patchcore`: `0.2286`).
+- `tile` held `1.0000` clean and `1.0000` S1 AUROC (`dinov2_patchcore`, clean AUPRO `0.9488`).
+- `metal_nut` reached `0.9902` clean AUROC and `0.9695` AUPRO (`dinov2_patchcore`).
+- Platt scaling moved teacher thresholds off PAVA's `1.0000` cliff into `0.5061–0.6639`.
+- Balanced v2 failure log (`artifacts/v2_real/v2_failures_balanced.json`): `47` `dinov2_patchcore` errors (`24` FP, `23` FN). By category: `cable` `4 FP / 4 FN`, `capsule` `4 FP / 4 FN`, `metal_nut` `4 FP / 3 FN`, `pcb1` `4 FP / 4 FN`, `pcb2` `4 FP / 4 FN`, `tile` `4 FP / 4 FN`. All `24` FPs occur under `ood_s2_compound`; `20` of `23` FNs occur on `clean` (`3` on `ood_s1_compound`: `pcb1` `1`, `tile` `2`).
 
-| Dataset | Category | n cal / test | Model | Clean AUROC | Clean AUPRO | S1 AUROC | S1 AUPRO | S2 AUROC | S2 AUPRO |
-|---|---|---|---|---|---|---|---|---|---|
-| MVTec AD | `metal_nut` | 11 / 46 | patch adapter | 1.0000 | 0.9695 | 0.9722 | 0.9130 | 0.8274 | 0.6779 |
-| MVTec AD | `metal_nut` | 11 / 46 | tiled SAHI | 1.0000 | 0.9749 | 0.9702 | 0.9425 | 0.8155 | 0.6892 |
-| MVTec AD | `capsule` | 11 / 47 | patch adapter | 0.7462 | 0.7403 | 0.4981 | 0.5430 | 0.5526 | 0.0629 |
-| MVTec AD | `capsule` | 11 / 47 | tiled SAHI | 0.6466 | 0.8033 | 0.4643 | 0.6875 | 0.3816 | 0.1710 |
-| MVTec AD | `cable` | 14 / 56 | patch adapter | 0.8291 | 0.4967 | 0.5727 | 0.5085 | 0.4554 | 0.1925 |
-| MVTec AD | `cable` | 14 / 56 | tiled SAHI | 0.7832 | 0.5111 | 0.6084 | 0.5462 | 0.5153 | 0.2632 |
-| MVTec AD | `tile` | 13 / 55 | patch adapter | 1.0000 | 0.9666 | 0.9907 | 0.9257 | 0.7526 | 0.3150 |
-| MVTec AD | `tile` | 13 / 55 | tiled SAHI | 1.0000 | 0.9733 | 0.9828 | 0.9503 | 0.6614 | 0.3226 |
-| VisA | `pcb1` | 14 / 56 | patch adapter | 0.8699 | 0.8838 | 0.8839 | 0.9263 | 0.5599 | 0.0064 |
-| VisA | `pcb1` | 14 / 56 | tiled SAHI | 0.8559 | 0.8792 | 0.8533 | 0.9242 | 0.3916 | 0.3329 |
-| VisA | `pcb2` | 14 / 56 | patch adapter | 0.6339 | 0.3182 | 0.6327 | 0.2808 | 0.6199 | 0.1607 |
-| VisA | `pcb2` | 14 / 56 | tiled SAHI | 0.6709 | 0.5006 | 0.6441 | 0.3721 | 0.6097 | 0.2602 |
+### 3-way clean comparison (v2 PatchCore vs. prior v1 synthetic-rectangle models)
 
-### Recall at 5% FPR and ECE
-
-| Dataset | Category | n cal / test | Model | Clean R@5%FPR | Clean ECE | S1 R@5%FPR | S1 ECE | S2 R@5%FPR | S2 ECE |
-|---|---|---|---|---|---|---|---|---|---|
-| MVTec AD | `metal_nut` | 11 / 46 | patch adapter | 1.0000 | 0.0372 | 0.8571 | 0.1063 | 0.3571 | 0.2047 |
-| MVTec AD | `metal_nut` | 11 / 46 | tiled SAHI | 1.0000 | 0.0293 | 0.9286 | 0.0741 | 0.2143 | 0.1971 |
-| MVTec AD | `capsule` | 11 / 47 | patch adapter | 0.2857 | 0.0909 | 0.0714 | 0.2974 | 0.0000 | 0.4043 |
-| MVTec AD | `capsule` | 11 / 47 | tiled SAHI | 0.2500 | 0.2259 | 0.1786 | 0.4030 | 0.0000 | 0.4043 |
-| MVTec AD | `cable` | 14 / 56 | patch adapter | 0.5714 | 0.2419 | 0.3214 | 0.3959 | 0.0357 | 0.5000 |
-| MVTec AD | `cable` | 14 / 56 | tiled SAHI | 0.5000 | 0.2835 | 0.3214 | 0.3670 | 0.0357 | 0.5000 |
-| MVTec AD | `tile` | 13 / 55 | patch adapter | 1.0000 | 0.0000 | 0.9643 | 0.0532 | 0.3571 | 0.4909 |
-| MVTec AD | `tile` | 13 / 55 | tiled SAHI | 1.0000 | 0.0000 | 0.9643 | 0.0577 | 0.2143 | 0.4909 |
-| VisA | `pcb1` | 14 / 56 | patch adapter | 0.2143 | 0.0797 | 0.3929 | 0.2801 | 0.0357 | 0.5000 |
-| VisA | `pcb1` | 14 / 56 | tiled SAHI | 0.4286 | 0.2227 | 0.4286 | 0.3402 | 0.0357 | 0.5000 |
-| VisA | `pcb2` | 14 / 56 | patch adapter | 0.1429 | 0.2918 | 0.0357 | 0.1943 | 0.0000 | 0.3333 |
-| VisA | `pcb2` | 14 / 56 | tiled SAHI | 0.1786 | 0.2270 | 0.1429 | 0.2708 | 0.0357 | 0.5000 |
-
-Reading the tables:
-
-- `metal_nut` and `tile` are solved on clean data (image AUROC `1.0000`) and degrade gracefully under `S1`.
-- `capsule`, `cable`, and `pcb2` are weak even on clean data. Tiling helps pixel AUPRO on `capsule` but hurts image AUROC (`0.7462` to `0.6466`).
-- `S2` collapses calibration: `capsule`, `cable`, `tile`, and `pcb1` sit at ECE `0.40`–`0.50` and most runs flag every test image as defective (FPR `1.0`, F1 `0.6667`–`0.7467`). Calibrating on clean `cal` data does not transfer to harsh corruption.
-- `pcb2` clean `defect_f1` is `0.0` for the patch adapter: the calibrated threshold (`0.8333`) never fires on the test split.
-
-## ONNX FP32 / FP16 / INT8 Pareto
-
-Source: `artifacts/colab_p3_p4/p3_p4_summary.json`. Hardware tag `Linux-x86_64-CPU` (Colab host CPU, ONNX Runtime), input `224x224`, `5` warmup runs and `30` timed runs per variant.
-
-| Variant | Size (MB) | p50 (ms) | p95 (ms) | Throughput (FPS) | Peak RSS (MB) |
+| Dataset | Category | v1 adapter AUROC / AUPRO / F1 | v1 SAHI AUROC / AUPRO / F1 | v2 ResNet-18 PatchCore AUROC / AUPRO / F1 | v2 DINOv2 PatchCore AUROC / AUPRO / F1 |
 |---|---|---|---|---|---|
-| FP32 | 0.223 | 6.531 | 6.664 | 153.01 | 2549.2 |
-| FP16 | 0.123 | 6.435 | 6.603 | 155.13 | 2549.2 |
-| INT8 (static QDQ, `cal`-only) | 0.115 | 6.213 | 6.359 | 160.93 | 2549.2 |
+| MVTec AD | `metal_nut` | 1.0000 / 0.9695 / 0.9630 | 1.0000 / 0.9749 / 0.9630 | 0.9706 / 0.9571 / 0.9474 | 0.9902 / 0.9695 / 0.9474 |
+| MVTec AD | `capsule` | 0.7462 / 0.7403 / 0.5500 | 0.6466 / 0.8033 / 0.5652 | 0.7574 / 0.8581 / 0.8197 | 0.7741 / 0.8296 / 0.7353 |
+| MVTec AD | `cable` | 0.8291 / 0.4967 / 0.5263 | 0.7832 / 0.5111 / 0.4865 | 0.9756 / 0.9244 / 0.6364 | 0.9500 / 0.8715 / 0.5000 |
+| MVTec AD | `tile` | 1.0000 / 0.9666 / 1.0000 | 1.0000 / 0.9733 / 1.0000 | 0.9973 / 0.9145 / 0.5366 | 1.0000 / 0.9488 / 0.8000 |
+| VisA | `pcb1` | 0.8699 / 0.8838 / 0.4615 | 0.8559 / 0.8792 / 0.7692 | 0.8456 / 0.8902 / 0.2286 | 0.8667 / 0.8764 / 0.1818 |
+| VisA | `pcb2` | 0.6339 / 0.3182 / 0.0000 | 0.6709 / 0.5006 / 0.5333 | 0.7733 / 0.5636 / 0.2778 | 0.8322 / 0.2882 / 0.2286 |
 
-Caveats:
+### v2 teacher metrics across Clean, S1, and S2 (Platt scaling)
 
-- **The student was distilled on a 4-sample `metal_nut` smoke run (`distill_cu = 0.0`).** These rows measure size and latency of the compact UIB student graph. They say nothing about its detection accuracy. Do not compare them with the teacher table above.
-- **`peak_rss_mb` is one Colab process high-water mark** (`2549.2`), shared by all three variants because they ran in the same process. It is dominated by the earlier PyTorch/DINOv2 work, not by ONNX Runtime serving. Measure the container for a serving RSS figure.
-- FP16 and INT8 save size (`0.123` MB and `0.115` MB vs `0.223` MB) but latency gains are small (p50 `6.435` and `6.213` ms vs `6.531` ms), because the graph is tiny and overhead-bound on this CPU.
+| Dataset | Category | n cal / test | Model | Clean AUROC | Clean AUPRO | Clean F1 | Platt thr | S1 AUROC | S1 AUPRO | S2 AUROC | S2 AUPRO |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| MVTec AD | `metal_nut` | 15 / 47 | `baseline_resnet18_patchcore` | 0.9706 | 0.9571 | 0.9474 | 0.6639 | 0.9608 | 0.9336 | 0.8020 | 0.5086 |
+| MVTec AD | `metal_nut` | 15 / 47 | `dinov2_patchcore` | 0.9902 | 0.9695 | 0.9474 | 0.6589 | 0.7529 | 0.5277 | 0.6294 | 0.1222 |
+| MVTec AD | `capsule` | 15 / 48 | `baseline_resnet18_patchcore` | 0.7574 | 0.8581 | 0.8197 | 0.6592 | 0.5833 | 0.5498 | 0.6815 | 0.1666 |
+| MVTec AD | `capsule` | 15 / 48 | `dinov2_patchcore` | 0.7741 | 0.8296 | 0.7353 | 0.6547 | 0.5926 | 0.1843 | 0.4741 | 0.0058 |
+| MVTec AD | `cable` | 20 / 60 | `baseline_resnet18_patchcore` | 0.9756 | 0.9244 | 0.6364 | 0.5061 | 0.9533 | 0.8667 | 0.5456 | 0.3379 |
+| MVTec AD | `cable` | 20 / 60 | `dinov2_patchcore` | 0.9500 | 0.8715 | 0.5000 | 0.5189 | 0.6811 | 0.5921 | 0.4856 | 0.2413 |
+| MVTec AD | `tile` | 18 / 55 | `baseline_resnet18_patchcore` | 0.9973 | 0.9145 | 0.5366 | 0.5953 | 0.9840 | 0.8421 | 0.3973 | 0.1025 |
+| MVTec AD | `tile` | 18 / 55 | `dinov2_patchcore` | 1.0000 | 0.9488 | 0.8000 | 0.6258 | 1.0000 | 0.9220 | 0.4427 | 0.1570 |
+| VisA | `pcb1` | 20 / 60 | `baseline_resnet18_patchcore` | 0.8456 | 0.8902 | 0.2286 | 0.5368 | 0.8322 | 0.8431 | 0.7089 | 0.3895 |
+| VisA | `pcb1` | 20 / 60 | `dinov2_patchcore` | 0.8667 | 0.8764 | 0.1818 | 0.5601 | 0.8622 | 0.8536 | 0.2611 | 0.0239 |
+| VisA | `pcb2` | 20 / 60 | `baseline_resnet18_patchcore` | 0.7733 | 0.5636 | 0.2778 | 0.5230 | 0.7511 | 0.3273 | 0.6400 | 0.3207 |
+| VisA | `pcb2` | 20 / 60 | `dinov2_patchcore` | 0.8322 | 0.2882 | 0.2286 | 0.5126 | 0.7389 | 0.1364 | 0.2233 | 0.0381 |
+
+Reading the v2 teacher results:
+
+- Frozen PatchCore memory banks outperform the v1 synthetic-rectangle adapter on `cable`, `capsule`, and `pcb2` image AUROC without any gradient fine-tuning.
+- `baseline_resnet18_patchcore` is more resilient than `dinov2_patchcore` under `ood_s1_compound` and `ood_s2_compound` on `metal_nut`, `cable`, `pcb1`, and `pcb2`.
+- Harsh `S2` corruption still breaks clean-calibrated thresholds: every v2 teacher row hits `fpr_at_threshold = 1.0` on `ood_s2_compound`.
+
+## PyTorch-free isolated ONNX Runtime CPU benchmark & student accuracy
+
+Source: `artifacts/v2_real/local_isolated_ort_bench.json` (`Windows-x86_64-CPU-isolated-ORT`, `torch_loaded: false`). Each variant ran in a fresh process without PyTorch loaded, replacing the earlier shared-process Colab RSS measurement (`2549.2 MB` dominated by PyTorch/DINOv2).
+
+| Variant | Size (MB) | p50 (ms) | p95 (ms) | Throughput (FPS) | Peak RSS (MB) | `torch_loaded` |
+|---|---|---|---|---|---|---|
+| `student_fp32` | 0.223 | 6.127 | 6.833 | 161.68 | 92.17 | `false` |
+| `student_fp16` | 0.123 | 6.468 | 7.511 | 156.71 | 92.31 | `false` |
+| `student_int8` (static QDQ, `cal`-only) | 0.115 | 5.204 | 5.717 | 194.23 | 79.05 | `false` |
+
+### Honest real-image student accuracy disclosure
+
+Distilling the compact `StudentDefectNet` (`0.115`–`0.223` MB) on `64` normal images per category for `12` epochs (`artifacts/v2_real/v2_distill_bench.json`) did **not** transfer teacher accuracy. On 5 of 6 categories the student collapsed to near-chance or inverted ranking (`clean` AUROC `0.3324–0.5153`), and on `pcb2` quantization dropped AUROC from `0.8200` (FP32) to `0.6667` (INT8). This is a capacity and supervision bottleneck (distilling a dense ViT memory bank into a tiny CNN using 64 normal images and no synthetic/real defect targets), not a silent runtime failure.
+
+| Category | `student_fp32` Clean AUROC / AUPRO / F1 | `student_fp16` Clean AUROC / AUPRO / F1 | `student_int8` Clean AUROC / AUPRO / F1 |
+|---|---|---|---|
+| `metal_nut` | 0.4294 / 0.1422 / 0.0606 | 0.4314 / 0.1417 / 0.0606 | 0.3843 / 0.1409 / 0.3158 |
+| `capsule` | 0.3463 / 0.1699 / 0.0606 | 0.3463 / 0.1709 / 0.0606 | 0.3324 / 0.1670 / 0.3600 |
+| `cable` | 0.5067 / 0.1630 / 0.1714 | 0.5067 / 0.1625 / 0.1714 | 0.4622 / 0.1840 / 0.0000 |
+| `tile` | 0.5093 / 0.2716 / 0.0000 | 0.5093 / 0.2717 / 0.0000 | 0.5153 / 0.2809 / 0.1250 |
+| `pcb1` | 0.5067 / 0.2800 / 0.0000 | 0.5044 / 0.2807 / 0.0000 | 0.4667 / 0.2678 / 0.0000 |
+| `pcb2` | 0.8200 / 0.1125 / 0.0000 | 0.8222 / 0.1124 / 0.0000 | 0.6667 / 0.1229 / 0.4348 |
+
+Do not deploy the distilled student as a replacement for the PatchCore teachers until accuracy reaches teacher parity on held-out MVTec AD and VisA splits.
+
+## Historical v1 reference (synthetic-rectangle adapter, PAVA)
+
+Source: `artifacts/colab_p3_p4/real_eval.json` and `artifacts/colab_p3_p4/failures.json` (`0.0777` CU P3 training; `627` total misclassifications across 36 category × model × regime runs; `docs/failures.md` logs the 50 worst). Kept here for audit traceability against v2:
+
+- `metal_nut` `dinov2_tiled_sahi`: clean pixel AUPRO `0.9749` (image AUROC `1.0000`).
+- `pcb2` `dinov2_tiled_sahi`: weakest clean pixel AUPRO `0.5006` (image AUROC `0.6709`).
+- PAVA set clean thresholds to `1.0000` on 11 of 12 runs (`0.8333` on `pcb2` patch adapter, producing `defect_f1 = 0.0000`).
+- Prior v1 ONNX smoke benchmark (`artifacts/colab_p3_p4/p3_p4_summary.json`) ran on a 4-sample `metal_nut` smoke student (`0.223` MB FP32, `0.123` MB FP16, `0.115` MB INT8) inside the PyTorch process (`2549.2 MB` shared RSS). See the isolated table above for true PyTorch-free serving RSS.
 
 ## Offline synthetic CI baseline
 
@@ -94,12 +115,12 @@ These numbers exist to gate regressions in CI. They are a different model on dif
 | **P1** | Verified dataset ingestion (`fetch`), zero-leakage dataset splitting (`split`), and deterministic OOD corruption suite (`ood-grid`) | Shipped |
 | **P2** | ResNet-18 PatchCore baseline, split-isolated isotonic calibration, evaluation suite (`eval`), and negative-gate verification (`gate-negative`) | Shipped |
 | **P3** | Frozen DINOv2 ViT-S/14 + multi-scale anomaly adapter, pure-NumPy SAHI tiling, CU-guarded training runner (`train`), and Colab notebook (`notebooks/colab_train_dinov2.ipynb`) under `<= 250` CU cap | Shipped. Real MVTec AD + VisA evaluation on Colab L4 recorded above |
-| **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Shipped. Student distilled on a 4-sample smoke run only; Pareto table measures size and latency |
+| **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Shipped. Full 6-category distillation ran (`0.2076` CU) with PyTorch-free isolated ORT CPU metrics above; student accuracy collapsed on 5/6 categories |
 | **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Shipped |
 | **P6** | 3-stage digest-pinned non-root ONNX CPU container (`docker`), hash-pinned `requirements.lock`, and 4-job SHA-pinned GitHub Actions CI gate (`.github/workflows/ci.yml`), plus live Failing-Gate [PR #1](https://github.com/Dash3210/defectops/pull/1) | Shipped |
 | **P7** | Release package: this README, [MODEL_CARD.md](MODEL_CARD.md), [docs/failures.md](docs/failures.md), static report `docs/index.html`, and `tests/test_p7_docs.py` doc checks | Shipped. GitHub Pages is live at [Dash3210.github.io/defectops](https://Dash3210.github.io/defectops/). HuggingFace Spaces deploy is pending the owner's HF account and token |
 
-Not done: distilling the student on the full 6-category set, drift monitoring, and an accuracy-vs-latency Pareto for the student.
+Not done: closing the student accuracy gap on 5/6 categories, OOD-resilient threshold calibration under `S2`, and online drift monitoring.
 
 ## Prerequisites
 

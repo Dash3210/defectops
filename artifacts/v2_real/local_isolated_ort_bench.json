@@ -1,0 +1,35 @@
+[
+  {
+    "variant": "student_fp32",
+    "onnx_sha256": "a642cd02e3c2da38b334a7dd71ea5774566bd772caf82e8e3cb772102d210477",
+    "size_mb": 0.2228,
+    "p50_ms": 6.127,
+    "p95_ms": 6.833,
+    "fps": 161.68,
+    "peak_rss_mb": 92.17,
+    "hardware_tag": "Windows-x86_64-CPU-isolated-ORT",
+    "torch_loaded": false
+  },
+  {
+    "variant": "student_fp16",
+    "onnx_sha256": "e6ae33a3a94f544a3bd0addf48c0f6809f5afd7f8a6fc8cc4f2dd2d284f8e965",
+    "size_mb": 0.1229,
+    "p50_ms": 6.468,
+    "p95_ms": 7.511,
+    "fps": 156.71,
+    "peak_rss_mb": 92.31,
+    "hardware_tag": "Windows-x86_64-CPU-isolated-ORT",
+    "torch_loaded": false
+  },
+  {
+    "variant": "student_int8",
+    "onnx_sha256": "f81a7732b724d59c42668b4df5c5cd0a63d0954582ec8f3b43f5b461de09e2d8",
+    "size_mb": 0.1147,
+    "p50_ms": 5.204,
+    "p95_ms": 5.717,
+    "fps": 194.23,
+    "peak_rss_mb": 79.05,
+    "hardware_tag": "Windows-x86_64-CPU-isolated-ORT",
+    "torch_loaded": false
+  }
+]

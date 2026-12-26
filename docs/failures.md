@@ -1,6 +1,89 @@
-# Failure analysis (P7)
+# Failure analysis
 
-## Scope and provenance
+## v2 Balanced Real Failure Analysis (`dinov2_patchcore`, Platt Scaling, 47 records)
+
+- **47** balanced real misclassifications (`FP` and `FN`) are itemized across all **6** categories (`metal_nut`, `capsule`, `cable`, `tile`, `pcb1`, `pcb2`) for `dinov2_patchcore` under **Platt scaling**.
+- Sources (tracked): [`v2_failures_balanced.json`](../artifacts/v2_real/v2_failures_balanced.json), [`v2_real_eval.json`](../artifacts/v2_real/v2_real_eval.json), [`v2_distill_bench.json`](../artifacts/v2_real/v2_distill_bench.json). Hardware: `colab_l4` (`elapsed_sec: 1634.16`).
+- **Thumbnails:** all **47** records include embedded `96×96` JPEG thumbnails (`thumb_jpg_b64`) in [`v2_failures_balanced.json`](../artifacts/v2_real/v2_failures_balanced.json), rendered visually in [`docs/index.html`](index.html).
+- **Why this replaced the v1 log:** in v1, isotonic (PAVA) regression on `n_cal = 11–14` saturated at `threshold = 1.0` on 33/36 rows, causing `top_50` to tie at `residual = 1.0` with 50 `FP`s from only `metal_nut` and `capsule`. Platt scaling removed that `threshold = 1.0` cliff (all 6 operating thresholds now lie in `0.5126–0.6589`) and surfaced real `FP` and `FN` failures in every single category.
+- **What Platt scaling did not fix:** under `ood_s2_compound`, `dinov2_patchcore` still collapses to `fpr_at_threshold = 1.0` across all 6 categories (and `ood_s1_compound` hits `1.0` on `metal_nut` and `capsule`). `capsule` also has `clean` `fpr_at_threshold = 0.7222`. All 24 logged `FP`s come from `ood_s2_compound`; the 23 logged `FN`s comprise 20 `clean` and 3 `ood_s1_compound` (`tile/test/glue_strip/016.png`, `tile/test/gray_stroke/003.png`, `pcb1/Data/Images/Anomaly/013.JPG`).
+
+### Category breakdown (`dinov2_patchcore`, clean metrics + logged FP/FN counts)
+
+| category | FP count | FN count | Clean AUROC | Clean AUPRO | Clean F1 | Clean ECE | Platt thr |
+| -------- | -------- | -------- | ----------- | ----------- | -------- | --------- | --------- |
+| tile | 4 | 4 | 1.0000 | 0.9488 | 0.8000 | 0.3937 | 0.6258 |
+| cable | 4 | 4 | 0.9500 | 0.8715 | 0.5000 | 0.2072 | 0.5189 |
+| pcb1 | 4 | 4 | 0.8667 | 0.8764 | 0.1818 | 0.2519 | 0.5601 |
+| pcb2 | 4 | 4 | 0.8322 | 0.2882 | 0.2286 | 0.1579 | 0.5126 |
+| capsule | 4 | 4 | 0.7741 | 0.8296 | 0.7353 | 0.0363 | 0.6547 |
+| metal_nut | 4 | 3 | 0.9902 | 0.9695 | 0.9474 | 0.0413 | 0.6589 |
+
+Note: `tile` clean `image_auroc` is `1.0000` (perfect ranking), yet Platt threshold `0.6258` still produces `clean` `FN`s (`defect_f1 = 0.8000`, `ece = 0.3937`). `cable`, `pcb1`, and `pcb2` show the same threshold conservatism (`clean` `fpr_at_threshold` `0.0000–0.0333`, `defect_f1` `0.1818–0.5000`).
+
+### `StudentDefectNet` distillation failure mode (honest assessment)
+
+In v2, `StudentDefectNet` (`0.223 MB` FP32 / `0.123 MB` FP16 / `0.115 MB` INT8 in isolated ONNX Runtime) was distilled on all 6 categories from **64 normal images** for 12 epochs (`final_loss` **2.6455–3.4177**, see [`v2_distill_bench.json`](../artifacts/v2_real/v2_distill_bench.json)). **5 of 6 categories underfit or collapsed** to near- or below-chance ranking on real held-out `clean` images (`student_fp32` `image_auroc`: `metal_nut` 0.4294, `capsule` 0.3463, `cable` 0.5067, `tile` 0.5093, `pcb1` 0.5067; `pixel_aupro` 0.1422–0.2800). `pcb1` collapsed to a flat predictor (`platt_slope = 0.0`, `defect_f1 = 0.0`, `ece = 0.0` across `fp32`, `fp16`, and `int8`). Even `pcb2` (`student_fp32` `image_auroc = 0.8200`, `student_fp16` `0.8222`, `student_int8` `0.6667`) collapsed at calibration (`platt_slope = 0.0`, `defect_f1 = 0.0` on `fp32`/`fp16`) with weak localization (`pixel_aupro` 0.1125–0.1229). Do not deploy the distilled `0.223 MB` student as a defect detector without scaling training data, teacher-student capacity, and distillation epochs.
+
+### Full verbatim v2 failure log (47 records from `v2_failures_balanced.json`)
+
+All **47** entries in file order. `96×96` JPEG thumbnails are embedded in `artifacts/v2_real/v2_failures_balanced.json` and rendered visually in `docs/index.html`. `label = 0` is a normal part; `label = 1` is a defective part.
+
+| category | regime | error_type | relpath | label | pred | raw_score | prob_cal | threshold | residual |
+| -------- | ------ | ---------- | ------- | ----- | ---- | --------- | -------- | --------- | -------- |
+| metal_nut | ood_s2_compound | FP | `metal_nut/test/good/017.png` | 0 | 1 | 0.7784 | 0.7002 | 0.6589 | 0.7002 |
+| metal_nut | ood_s2_compound | FP | `metal_nut/test/good/011.png` | 0 | 1 | 0.7701 | 0.699 | 0.6589 | 0.699 |
+| metal_nut | ood_s2_compound | FP | `metal_nut/test/good/016.png` | 0 | 1 | 0.7627 | 0.6979 | 0.6589 | 0.6979 |
+| metal_nut | ood_s2_compound | FP | `metal_nut/test/good/018.png` | 0 | 1 | 0.7569 | 0.6971 | 0.6589 | 0.6971 |
+| metal_nut | clean | FN | `metal_nut/test/color/005.png` | 1 | 0 | 0.4233 | 0.6463 | 0.6589 | 0.3537 |
+| metal_nut | clean | FN | `metal_nut/test/color/000.png` | 1 | 0 | 0.4797 | 0.6551 | 0.6589 | 0.3449 |
+| metal_nut | clean | FN | `metal_nut/test/color/004.png` | 1 | 0 | 0.5017 | 0.6586 | 0.6589 | 0.3414 |
+| capsule | ood_s2_compound | FP | `capsule/test/good/011.png` | 0 | 1 | 1.139 | 0.753 | 0.6547 | 0.753 |
+| capsule | ood_s2_compound | FP | `capsule/test/good/005.png` | 0 | 1 | 1.1384 | 0.7529 | 0.6547 | 0.7529 |
+| capsule | ood_s2_compound | FP | `capsule/test/good/013.png` | 0 | 1 | 1.1353 | 0.7526 | 0.6547 | 0.7526 |
+| capsule | ood_s2_compound | FP | `capsule/test/good/010.png` | 0 | 1 | 1.1344 | 0.7525 | 0.6547 | 0.7525 |
+| capsule | clean | FN | `capsule/test/crack/021.png` | 1 | 0 | 0.277 | 0.6521 | 0.6547 | 0.3479 |
+| capsule | clean | FN | `capsule/test/faulty_imprint/001.png` | 1 | 0 | 0.2875 | 0.6535 | 0.6547 | 0.3465 |
+| capsule | clean | FN | `capsule/test/faulty_imprint/002.png` | 1 | 0 | 0.2894 | 0.6537 | 0.6547 | 0.3463 |
+| capsule | clean | FN | `capsule/test/crack/016.png` | 1 | 0 | 0.2925 | 0.6541 | 0.6547 | 0.3459 |
+| cable | ood_s2_compound | FP | `cable/test/good/017.png` | 0 | 1 | 1.0354 | 0.6279 | 0.5189 | 0.6279 |
+| cable | ood_s2_compound | FP | `cable/test/good/028.png` | 0 | 1 | 1.0286 | 0.6258 | 0.5189 | 0.6258 |
+| cable | ood_s2_compound | FP | `cable/test/good/012.png` | 0 | 1 | 1.0283 | 0.6257 | 0.5189 | 0.6257 |
+| cable | ood_s2_compound | FP | `cable/test/good/015.png` | 0 | 1 | 1.0196 | 0.6231 | 0.5189 | 0.6231 |
+| cable | clean | FN | `cable/test/cable_swap/000.png` | 1 | 0 | 0.498 | 0.4536 | 0.5189 | 0.5464 |
+| cable | clean | FN | `cable/test/cable_swap/006.png` | 1 | 0 | 0.5005 | 0.4544 | 0.5189 | 0.5456 |
+| cable | clean | FN | `cable/test/cable_swap/011.png` | 1 | 0 | 0.5318 | 0.4647 | 0.5189 | 0.5353 |
+| cable | clean | FN | `cable/test/cable_swap/007.png` | 1 | 0 | 0.5322 | 0.4648 | 0.5189 | 0.5352 |
+| tile | ood_s2_compound | FP | `tile/test/good/026.png` | 0 | 1 | 1.0931 | 0.7131 | 0.6258 | 0.7131 |
+| tile | ood_s2_compound | FP | `tile/test/good/009.png` | 0 | 1 | 1.0847 | 0.7099 | 0.6258 | 0.7099 |
+| tile | ood_s2_compound | FP | `tile/test/good/011.png` | 0 | 1 | 1.074 | 0.7058 | 0.6258 | 0.7058 |
+| tile | ood_s2_compound | FP | `tile/test/good/030.png` | 0 | 1 | 1.0729 | 0.7053 | 0.6258 | 0.7053 |
+| tile | clean | FN | `tile/test/gray_stroke/002.png` | 1 | 0 | 0.6639 | 0.5295 | 0.6258 | 0.4705 |
+| tile | ood_s1_compound | FN | `tile/test/glue_strip/016.png` | 1 | 0 | 0.698 | 0.5452 | 0.6258 | 0.4548 |
+| tile | clean | FN | `tile/test/gray_stroke/003.png` | 1 | 0 | 0.7125 | 0.5518 | 0.6258 | 0.4482 |
+| tile | ood_s1_compound | FN | `tile/test/gray_stroke/003.png` | 1 | 0 | 0.7156 | 0.5532 | 0.6258 | 0.4468 |
+| pcb1 | ood_s2_compound | FP | `pcb1/Data/Images/Normal/0306.JPG` | 0 | 1 | 0.9963 | 0.636 | 0.5601 | 0.636 |
+| pcb1 | ood_s2_compound | FP | `pcb1/Data/Images/Normal/0940.JPG` | 0 | 1 | 0.9948 | 0.6354 | 0.5601 | 0.6354 |
+| pcb1 | ood_s2_compound | FP | `pcb1/Data/Images/Normal/0869.JPG` | 0 | 1 | 0.9869 | 0.6327 | 0.5601 | 0.6327 |
+| pcb1 | ood_s2_compound | FP | `pcb1/Data/Images/Normal/0629.JPG` | 0 | 1 | 0.987 | 0.6327 | 0.5601 | 0.6327 |
+| pcb1 | clean | FN | `pcb1/Data/Images/Anomaly/021.JPG` | 1 | 0 | 0.7423 | 0.5451 | 0.5601 | 0.4549 |
+| pcb1 | clean | FN | `pcb1/Data/Images/Anomaly/024.JPG` | 1 | 0 | 0.7439 | 0.5457 | 0.5601 | 0.4543 |
+| pcb1 | ood_s1_compound | FN | `pcb1/Data/Images/Anomaly/013.JPG` | 1 | 0 | 0.7443 | 0.5458 | 0.5601 | 0.4542 |
+| pcb1 | clean | FN | `pcb1/Data/Images/Anomaly/016.JPG` | 1 | 0 | 0.7476 | 0.5471 | 0.5601 | 0.4529 |
+| pcb2 | ood_s2_compound | FP | `pcb2/Data/Images/Normal/0617.JPG` | 0 | 1 | 0.9476 | 0.567 | 0.5126 | 0.567 |
+| pcb2 | ood_s2_compound | FP | `pcb2/Data/Images/Normal/0159.JPG` | 0 | 1 | 0.9326 | 0.5651 | 0.5126 | 0.5651 |
+| pcb2 | ood_s2_compound | FP | `pcb2/Data/Images/Normal/0869.JPG` | 0 | 1 | 0.9313 | 0.5649 | 0.5126 | 0.5649 |
+| pcb2 | ood_s2_compound | FP | `pcb2/Data/Images/Normal/0968.JPG` | 0 | 1 | 0.9309 | 0.5649 | 0.5126 | 0.5649 |
+| pcb2 | clean | FN | `pcb2/Data/Images/Anomaly/033.JPG` | 1 | 0 | 0.3721 | 0.4913 | 0.5126 | 0.5087 |
+| pcb2 | clean | FN | `pcb2/Data/Images/Anomaly/015.JPG` | 1 | 0 | 0.3732 | 0.4914 | 0.5126 | 0.5086 |
+| pcb2 | clean | FN | `pcb2/Data/Images/Anomaly/032.JPG` | 1 | 0 | 0.3758 | 0.4917 | 0.5126 | 0.5083 |
+| pcb2 | clean | FN | `pcb2/Data/Images/Anomaly/021.JPG` | 1 | 0 | 0.3774 | 0.492 | 0.5126 | 0.508 |
+
+---
+
+## Historical v1 Reference (PAVA Saturation)
+
+### Scope and provenance
 
 - **627** image-level misclassifications (`FP` / `FN`) were logged across **36** real held-out evaluations: **6** categories (`metal_nut`, `capsule`, `cable`, `tile`, `pcb1`, `pcb2`) x **2** models (`dinov2_patch_adapter`, `dinov2_tiled_sahi`) x **3** regimes (`clean`, `ood_s1_compound`, `ood_s2_compound`).
 - Each evaluation uses **n = 46-56** held-out test images per category (`n_test`: metal_nut 46, capsule 47, tile 55, cable 56, pcb1 56, pcb2 56). The isotonic calibration split (`cal`, `n_cal` = 11-14) is disjoint from the `test` split.
@@ -10,7 +93,7 @@
 
 > **Read this first: only 50 of the 627 failures are itemized.** `failures.json` stores `total_failures` plus a `top_50` list ranked by residual. All 50 entries have `residual = 1.0`, so the ranking is a tie and the list is the first 50 tied rows, not a representative sample. It contains only `metal_nut` (8) and `capsule` (42), all `FP`, zero `FN`. The other 577 failures, including every `cable`, `tile`, `pcb1` and `pcb2` failure, are known only through the aggregate metrics in `real_eval.json`. Counts for those categories are inferred from `fpr_at_threshold`, not read from a per-image log.
 
-## Failure taxonomy
+### Failure taxonomy
 
 Groups are built from the `top_50` entries and the 36 rows of `real_eval.json`. Metrics are quoted exactly as logged.
 
@@ -24,15 +107,15 @@ Groups are built from the `top_50` entries and the 36 rows of `real_eval.json`. 
 
 Failure counts inside the 50 itemized entries: 8 `metal_nut` + 42 `capsule`; 6 `clean`, 17 `ood_s1_compound`, 27 `ood_s2_compound`; 50 `FP`, 0 `FN`.
 
-### Why `S2` F1 looks fine and is not
+#### Why `S2` F1 looks fine and is not
 
 Under `ood_s2_compound` the `defect_f1` of the collapsed rows (0.6667 on `cable`, `pcb1`, `pcb2` `tiled_sahi`; 0.7467 on `capsule`; 0.6747 on `tile`) equals the F1 of a classifier that labels every image defective. For `capsule` (28 defective + 19 normal of 47), flagging everything gives 2*28 / (2*28 + 19) = 0.7467, the logged value. Do not read these F1 values as retained detection quality.
 
-### Open question: raw score versus calibrated probability
+#### Open question: raw score versus calibrated probability
 
 In every itemized row `prob_cal = 1.0` and `threshold = 1.0`, including rows with a very low `raw_score` (`metal_nut/test/good/006.png`: `raw_score = 0.02`; `capsule/test/good/010.png` `clean`: 0.0169). Isotonic regression is monotone, so the fitted curve already reaches 1.0 at or below those raw scores. With `n_cal` = 11-14 the fit is a few coarse steps, and the saturation point looks to sit very low. 33 of 36 evaluations have `threshold = 1.0` and 3 (`pcb2` `patch_adapter`) have 0.8333. This has not been traced to the calibration code or the cal-set composition, and it is the first thing to check before trusting any threshold-based number here.
 
-## All 36 evaluations (source for the taxonomy)
+### All 36 evaluations (source for the taxonomy)
 
 `recall@5%FPR` is omitted for width; see `real_eval.json`.
 
@@ -75,7 +158,7 @@ In every itemized row `prob_cal = 1.0` and `threshold = 1.0`, including rows wit
 | pcb2 | tiled_sahi | ood_s1_compound | 14 | 56 | 0.6441 | 0.3721 | 0.5306 | 0.2708 | 0.2857 | 1.0 |
 | pcb2 | tiled_sahi | ood_s2_compound | 14 | 56 | 0.6097 | 0.2602 | 0.6667 | 0.5000 | 1.0000 | 1.0 |
 
-## Logged failure cases (`top_50`, verbatim from `failures.json`)
+### Logged failure cases (`top_50`, verbatim from `failures.json`)
 
 All **50** entries of `top_50`, in file order. Columns map one-to-one to the JSON keys (`relpath`, `category`, `model`, `regime`, `error_type`, `label`, `pred`, `raw_score`, `prob_cal`, `threshold`, `residual`). `label = 0` is a normal part, `pred = 1` is a defect call. The `#` column is only the file position.
 
@@ -137,7 +220,7 @@ Patterns in this list:
 - `capsule/test/good/010.png` appears 5 times (rows 9, 13, 25, 41, 47): both models on `clean`, both on `ood_s1_compound`, and `patch_adapter` on `ood_s2_compound`. The only `capsule` combination without it is `tiled_sahi` `S2`, which has no rows in the `top_50` at all. It is the most persistent single image in the list.
 - Under `capsule` `ood_s2_compound` (`patch_adapter`) the 19 listed rows (19-37) have `raw_score` 0.8839-0.9754, so the model scores these normal parts as strongly anomalous after the `S2` corruption. Elsewhere in the list the scores are low: 29 of 50 entries have `raw_score` below 0.6 (minimum 0.0092) and still receive `prob_cal = 1.0`; see the open question above.
 
-## Honest blind spots and mitigation plan
+### Honest blind spots and mitigation plan
 
 | Blind spot | Why it matters | Mitigation |
 | ---------- | -------------- | ---------- |
