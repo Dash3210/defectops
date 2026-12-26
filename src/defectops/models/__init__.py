@@ -30,6 +30,10 @@ if TYPE_CHECKING:
         MultiScaleAnomalyAdapter,
         OfflineTinyViTBackbone,
     )
+    from defectops.models.dinov2_patchcore import (
+        DINOv2PatchCore,
+        DINOv2PatchCoreConfig,
+    )
     from defectops.models.distill import (
         DistillConfig,
         DistillRunSummary,
@@ -46,6 +50,8 @@ __all__ = [
     "DINOv2AnomalyNet",
     "DINOv2Config",
     "DINOv2DefectPredictor",
+    "DINOv2PatchCore",
+    "DINOv2PatchCoreConfig",
     "DefectPredictor",
     "DistillConfig",
     "DistillRunSummary",
@@ -80,6 +86,7 @@ _DINOV2_EXPORTS = frozenset(
         "OfflineTinyViTBackbone",
     }
 )
+_DINOV2_PATCHCORE_EXPORTS = frozenset({"DINOv2PatchCore", "DINOv2PatchCoreConfig"})
 _DISTILL_EXPORTS = frozenset(
     {
         "DistillConfig",
@@ -104,6 +111,10 @@ def __getattr__(name: str) -> Any:
         from defectops.models import dinov2_head
 
         return getattr(dinov2_head, name)
+    if name in _DINOV2_PATCHCORE_EXPORTS:
+        from defectops.models import dinov2_patchcore
+
+        return getattr(dinov2_patchcore, name)
     if name in _DISTILL_EXPORTS:
         from defectops.models import distill
 

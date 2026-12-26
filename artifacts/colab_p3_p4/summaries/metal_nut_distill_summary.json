@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "category": "metal_nut",
+  "device": "cuda",
+  "hardware": "local_rtx3080",
+  "seed": 42,
+  "epochs_requested": 5,
+  "epochs_completed": 5,
+  "num_train_samples": 4,
+  "epoch_losses": [
+    20.30821990966797,
+    9.738723754882812,
+    13.565482139587402,
+    3.870769500732422,
+    4.264534950256348
+  ],
+  "initial_loss": 20.30821990966797,
+  "final_loss": 4.264534950256348,
+  "step_time_sec": 0.31469317899995985,
+  "runtime_sec": 0.6200620010000648,
+  "estimated_full_run_cu": 0.0,
+  "actual_cu_spent": 0.0,
+  "checkpoint_path": "/content/defectops/artifacts/colab_p3_p4/ckpt/metal_nut_student_fp32.pt",
+  "checkpoint_sha256": "e94ac2606d21878489b534c8bf8b6d52fdfd635d5e493b73a6d6942c0e96d684",
+  "preflight_only": false
+}

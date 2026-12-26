@@ -7,7 +7,7 @@ Every claim ships with a pre-registered gate, a negative control that proves the
 
 ## Start here
 
-- **Report:** [GitHub Pages report](https://Dash3210.github.io/defectops/) (static, zero-CDN, source in `docs/index.html`). The URL resolves once Pages is enabled on `docs/` or a `gh-pages` branch.
+- **Report:** [GitHub Pages report](https://Dash3210.github.io/defectops/) (live, static, zero-CDN, source in `docs/index.html`).
 - **Failing gate, live:** [PR #1](https://github.com/Dash3210/defectops/pull/1) deliberately breaks the evaluation. `Check`, `Gate Negative Controls`, and `Docker Smoke` are green. `Eval Gate` is red.
 - **Model card:** [MODEL_CARD.md](MODEL_CARD.md).
 - **Failure log:** [docs/failures.md](docs/failures.md). It lists the 50 worst real-data failures out of 627 total.
@@ -97,7 +97,7 @@ These numbers exist to gate regressions in CI. They are a different model on dif
 | **P4** | MobileNetV4-style UIB student distillation (`models/distill.py`), parity-verified ONNX FP32/FP16/`cal`-only static QDQ INT8 export (`export`), hardware-tagged Pareto benchmarking (`bench`), and Colab notebook (`notebooks/colab_distill_quantize.ipynb`) under `<= 100` CU cap | Shipped. Student distilled on a 4-sample smoke run only; Pareto table measures size and latency |
 | **P5** | PyTorch-free FastAPI + ONNX Runtime CPU inference service, Prometheus metrics, token-gated hot reload, and zero-CDN `/masterui` inspection workbench (`serve`) | Shipped |
 | **P6** | 3-stage digest-pinned non-root ONNX CPU container (`docker`), hash-pinned `requirements.lock`, and 4-job SHA-pinned GitHub Actions CI gate (`.github/workflows/ci.yml`), plus live Failing-Gate [PR #1](https://github.com/Dash3210/defectops/pull/1) | Shipped |
-| **P7** | Release package: this README, [MODEL_CARD.md](MODEL_CARD.md), [docs/failures.md](docs/failures.md), static report `docs/index.html`, and `tests/test_p7_docs.py` doc checks | Shipped. GitHub Pages goes live once Pages is enabled on `docs/` or `gh-pages`. HuggingFace Spaces deploy is pending the owner's HF account and token |
+| **P7** | Release package: this README, [MODEL_CARD.md](MODEL_CARD.md), [docs/failures.md](docs/failures.md), static report `docs/index.html`, and `tests/test_p7_docs.py` doc checks | Shipped. GitHub Pages is live at [Dash3210.github.io/defectops](https://Dash3210.github.io/defectops/). HuggingFace Spaces deploy is pending the owner's HF account and token |
 
 Not done: distilling the student on the full 6-category set, drift monitoring, and an accuracy-vs-latency Pareto for the student.
 

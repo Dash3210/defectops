@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "category": "capsule",
+  "backbone_mode": "dinov2_vits14",
+  "device": "cuda",
+  "hardware": "colab_l4",
+  "seed": 42,
+  "epochs_requested": 10,
+  "epochs_completed": 10,
+  "num_train_samples": 64,
+  "epoch_losses": [
+    2.1030600517988205,
+    1.5392022132873535,
+    0.9677235744893551,
+    0.8452034555375576,
+    0.4062821678817272,
+    0.2838807567022741,
+    0.2859220183454454,
+    0.21442180639132857,
+    0.2052213391289115,
+    0.22953171096742153
+  ],
+  "initial_loss": 2.1030600517988205,
+  "final_loss": 0.22953171096742153,
+  "step_time_sec": 0.05905237843749944,
+  "runtime_sec": 9.242674848999968,
+  "estimated_full_run_cu": 0.0127,
+  "actual_cu_spent": 0.0124,
+  "checkpoint_path": "/content/defectops/artifacts/checkpoints/p3_dinov2/capsule_dinov2_adapter.pt",
+  "checkpoint_sha256": "ddffadd041369890829490f85bc1d2134ae5d002b5f156cef9d1db3fc1993413",
+  "preflight_only": false
+}

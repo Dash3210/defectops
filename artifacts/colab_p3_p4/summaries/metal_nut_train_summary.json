@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "category": "metal_nut",
+  "backbone_mode": "dinov2_vits14",
+  "device": "cuda",
+  "hardware": "colab_l4",
+  "seed": 42,
+  "epochs_requested": 10,
+  "epochs_completed": 10,
+  "num_train_samples": 64,
+  "epoch_losses": [
+    2.1142644062638283,
+    1.743221901357174,
+    1.592606581747532,
+    1.0754962600767612,
+    0.8007225282490253,
+    0.39173643477261066,
+    0.3184909326955676,
+    0.2899531377479434,
+    0.24582812190055847,
+    0.24988542404025793
+  ],
+  "initial_loss": 2.1142644062638283,
+  "final_loss": 0.24988542404025793,
+  "step_time_sec": 0.060357576937498436,
+  "runtime_sec": 9.252975191000019,
+  "estimated_full_run_cu": 0.0129,
+  "actual_cu_spent": 0.0124,
+  "checkpoint_path": "/content/defectops/artifacts/checkpoints/p3_dinov2/metal_nut_dinov2_adapter.pt",
+  "checkpoint_sha256": "e02e16ce1f8989e1fb0a1a5f5d134b41eb7b3f4236949b6e94324085060578f0",
+  "preflight_only": false
+}

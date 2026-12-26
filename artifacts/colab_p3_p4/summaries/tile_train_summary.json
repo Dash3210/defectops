@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "category": "tile",
+  "backbone_mode": "dinov2_vits14",
+  "device": "cuda",
+  "hardware": "colab_l4",
+  "seed": 42,
+  "epochs_requested": 10,
+  "epochs_completed": 10,
+  "num_train_samples": 64,
+  "epoch_losses": [
+    2.0453813821077347,
+    1.6117506325244904,
+    1.0588886253535748,
+    0.8164986707270145,
+    0.38342102710157633,
+    0.25784016214311123,
+    0.24604438338428736,
+    0.1972744663944468,
+    0.22295164549723268,
+    0.24419392691925168
+  ],
+  "initial_loss": 2.0453813821077347,
+  "final_loss": 0.24419392691925168,
+  "step_time_sec": 0.05942435412499947,
+  "runtime_sec": 9.303176613000005,
+  "estimated_full_run_cu": 0.0127,
+  "actual_cu_spent": 0.0125,
+  "checkpoint_path": "/content/defectops/artifacts/checkpoints/p3_dinov2/tile_dinov2_adapter.pt",
+  "checkpoint_sha256": "2b26fd5f2f1cc30f9318e9558bcac5a47be9deb45dc376e8a4c02a071f0a20c2",
+  "preflight_only": false
+}

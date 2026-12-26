@@ -1,6 +1,6 @@
 # Model Card: defectops
 
-Anomaly and defect detection for factory inspection images. This card covers five model variants, the data they were fit on, the compute spent, and what the numbers do and do not show. Dataset provenance comes from `src/defectops/data/manifest.json`; evaluation, failure, and Pareto benchmark numbers come from committed JSON artifacts (`artifacts/colab_p3_p4/real_eval.json`, `artifacts/colab_p3_p4/failures.json`, `artifacts/colab_p3_p4/p3_p4_summary.json`). Sections 3.1–3.2 training and distillation summaries come from the extracted Colab zip (`artifacts/checkpoints/p3_dinov2/*_train_summary.json` and `artifacts/colab_p3_p4/ckpt/metal_nut_distill_summary.json`), which are gitignored. Where a number comes from a synthetic CI fixture, the row says so.
+Anomaly and defect detection for factory inspection images. This card covers five model variants, the data they were fit on, the compute spent, and what the numbers do and do not show. Dataset provenance comes from `src/defectops/data/manifest.json`; evaluation, failure, and Pareto benchmark numbers come from committed JSON artifacts (`artifacts/colab_p3_p4/real_eval.json`, `artifacts/colab_p3_p4/failures.json`, `artifacts/colab_p3_p4/p3_p4_summary.json`). Sections 3.1–3.2 training and distillation summaries come from committed JSON artifacts (`artifacts/colab_p3_p4/summaries/*_train_summary.json` and `artifacts/colab_p3_p4/summaries/metal_nut_distill_summary.json`). Where a number comes from a synthetic CI fixture, the row says so.
 
 > **Read this first.** Real-image evaluation covers only the two DINOv2 teacher variants (`dinov2_patch_adapter`, `dinov2_tiled_sahi`). The ResNet-18 PatchCore baseline has no real-image row. The distilled student was trained on 4 synthetic smoke samples and has no accuracy evaluation at all; its ONNX numbers are size and CPU latency only.
 
@@ -51,7 +51,7 @@ Both archives are downloaded by the ingestion code and rejected unless the byte 
 
 ### 3.1 P3 teacher adapter runs
 
-Copied from `artifacts/checkpoints/p3_dinov2/<category>_train_summary.json`. All six runs completed `epochs_requested: 10`. `preflight_only: false` for all. Losses and times are unrounded as logged.
+Copied from `artifacts/colab_p3_p4/summaries/<category>_train_summary.json`. All six runs completed `epochs_requested: 10`. `preflight_only: false` for all. Losses and times are unrounded as logged.
 
 | Category | Epochs | `num_train_samples` | `initial_loss` | `final_loss` | `step_time_sec` | `runtime_sec` | `actual_cu_spent` | `checkpoint_sha256` (prefix) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -76,7 +76,7 @@ Spent: `0.0777 / 250.0` CU for P3, and `0.0777 / 350.0` CU against the overall c
 
 ### 3.2 Student distillation smoke (disclosure)
 
-From `artifacts/colab_p3_p4/ckpt/metal_nut_distill_summary.json`. This is a smoke run, not a trained student.
+From `artifacts/colab_p3_p4/summaries/metal_nut_distill_summary.json`. This is a smoke run, not a trained student.
 
 | Field | Value |
 | :--- | :--- |

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "category": "cable",
+  "backbone_mode": "dinov2_vits14",
+  "device": "cuda",
+  "hardware": "colab_l4",
+  "seed": 42,
+  "epochs_requested": 10,
+  "epochs_completed": 10,
+  "num_train_samples": 64,
+  "epoch_losses": [
+    2.126601494848728,
+    1.4582683220505714,
+    1.0029071345925331,
+    0.9087954610586166,
+    0.5042661176994443,
+    0.3050592988729477,
+    0.2756440993398428,
+    0.30977700371295214,
+    0.26706594228744507,
+    0.27539051696658134
+  ],
+  "initial_loss": 2.126601494848728,
+  "final_loss": 0.27539051696658134,
+  "step_time_sec": 0.05865006399999828,
+  "runtime_sec": 9.214359711000043,
+  "estimated_full_run_cu": 0.0126,
+  "actual_cu_spent": 0.0123,
+  "checkpoint_path": "/content/defectops/artifacts/checkpoints/p3_dinov2/cable_dinov2_adapter.pt",
+  "checkpoint_sha256": "c17a10ea0be3b0eb8aa0166aee2c6d6eb04cf12c33b24e5574822c9038875a3f",
+  "preflight_only": false
+}

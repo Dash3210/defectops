@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "category": "pcb1",
+  "backbone_mode": "dinov2_vits14",
+  "device": "cuda",
+  "hardware": "colab_l4",
+  "seed": 42,
+  "epochs_requested": 10,
+  "epochs_completed": 10,
+  "num_train_samples": 64,
+  "epoch_losses": [
+    2.1021223217248917,
+    1.743492878973484,
+    1.6713274866342545,
+    1.2944102361798286,
+    0.946914117783308,
+    0.8469406962394714,
+    0.39895765762776136,
+    0.3262757593765855,
+    0.2828940199688077,
+    0.402434004470706
+  ],
+  "initial_loss": 2.1021223217248917,
+  "final_loss": 0.402434004470706,
+  "step_time_sec": 0.058981025874999204,
+  "runtime_sec": 9.312817214000006,
+  "estimated_full_run_cu": 0.0126,
+  "actual_cu_spent": 0.0125,
+  "checkpoint_path": "/content/defectops/artifacts/checkpoints/p3_dinov2/pcb1_dinov2_adapter.pt",
+  "checkpoint_sha256": "aa8ff981d3a2efd35ef94e89d6c08e524d41729996483712bfa05a2671f97d37",
+  "preflight_only": false
+}

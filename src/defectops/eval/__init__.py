@@ -9,7 +9,10 @@ from defectops.eval.calibrate import (
     CalibrationInput,
     CalibrationLeakageError,
     IsotonicCalibrator,
+    PlattCalibrator,
     fit_calibrator,
+    fit_platt_calibrator,
+    select_normal_quantile_threshold,
 )
 from defectops.eval.metrics import (
     EvaluationMetrics,
@@ -65,6 +68,7 @@ __all__ = [
     "OFFLINE_CI_BASELINE_THRESHOLDS",
     "PRODUCTION_BENCHMARK_THRESHOLDS",
     "ParetoBenchmarkReport",
+    "PlattCalibrator",
     "VariantBenchmarkRow",
     "benchmark_onnx_variant",
     "compute_defect_f1",
@@ -76,12 +80,14 @@ __all__ = [
     "evaluate_gate",
     "evaluate_predictions",
     "fit_calibrator",
+    "fit_platt_calibrator",
     "format_benchmark_markdown",
     "format_eval_markdown",
     "run_fixture_eval",
     "run_fixture_pareto_benchmark",
     "run_negative_gate_controls",
     "run_onnx_benchmark",
+    "select_normal_quantile_threshold",
 ]
 
 _BENCHMARK_EXPORTS = frozenset(
