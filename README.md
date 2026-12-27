@@ -2,8 +2,20 @@
 
 [![CI](https://github.com/Dash3210/defectops/actions/workflows/ci.yml/badge.svg)](https://github.com/Dash3210/defectops/actions/workflows/ci.yml)
 
-Industrial surface-defect anomaly detection on MVTec AD and VisA, with a PyTorch-free ONNX CPU inference service.
-Every claim ships with a pre-registered gate, a negative control that proves the gate can fail, and a logged failure analysis.
+Factories inspect thousands of parts per hour for tiny scratches, dents, or missing components. Usually only *good* parts are available to learn from, and the line runs on cheap CPU PCs instead of expensive GPUs. DefectOps spots broken parts, highlights where the defect is, and blocks bad model updates automatically before they ship.
+
+## How it works
+
+- **Learn "normal":** Compare new photos against a reference library of good parts (`PatchCore`) instead of painting fake synthetic defects.
+- **Stress-test for messy factories:** Evaluate clean photos first, then add mild (`S1`) and harsh (`S2`) blur, dim lighting, rotation, and compression noise.
+- **Try shrinking for cheap CPUs:** Compress into a tiny `0.115 MB` CPU model (`ONNX INT8`) with zero PyTorch runtime overhead (`79.05 MB` RAM, `194.23` images/sec).
+- **Prove the safety net works:** Automated CI checks block degraded models, demonstrated live in intentionally broken [PR #1](https://github.com/Dash3210/defectops/pull/1).
+
+## What worked vs. what broke
+
+**What worked:** Reference-memory models worked (`0.9022` mean Clean AUROC on `DINOv2PatchCore`, `0.990–1.000` on metal nuts and tiles, `0.9756` on cables with `ResNet-18 PatchCore`), and the PyTorch-free CPU server is fast (`194.23` images/sec in `79.05 MB` RAM).
+
+**What broke:** Harsh `S2` factory noise still triggers false alarms, and shrinking to the tiny `0.115 MB` student collapsed accuracy to a coin flip (`0.33–0.52` AUROC) on 5 of 6 parts. We refuse to ship it.
 
 ## Start here
 
@@ -33,6 +45,13 @@ Key gains over v1 synthetic-rectangle training:
 - `metal_nut` reached `0.9902` clean AUROC and `0.9695` AUPRO (`dinov2_patchcore`).
 - Platt scaling moved teacher thresholds off PAVA's `1.0000` cliff into `0.5061–0.6639`.
 - Balanced v2 failure log (`artifacts/v2_real/v2_failures_balanced.json`): `47` `dinov2_patchcore` errors (`24` FP, `23` FN). By category: `cable` `4 FP / 4 FN`, `capsule` `4 FP / 4 FN`, `metal_nut` `4 FP / 3 FN`, `pcb1` `4 FP / 4 FN`, `pcb2` `4 FP / 4 FN`, `tile` `4 FP / 4 FN`. All `24` FPs occur under `ood_s2_compound`; `20` of `23` FNs occur on `clean` (`3` on `ood_s1_compound`: `pcb1` `1`, `tile` `2`).
+
+### How to read the numbers
+
+- **AUROC:** `0.50` = random coin flip, `1.00` = perfect separation of good vs. broken parts.
+- **AUPRO:** How accurately the heatmap pinpoints the exact defect area on the part (`0`–`1`, higher is better).
+- **False Alarm (FP) / Missed Defect (FN):** Good part wrongly rejected vs. broken part wrongly passed.
+- **ECE / RSS / p95:** Probability honesty error (lower is better), RAM used (`MB`), and 95th-percentile response time (`ms`).
 
 ### 3-way clean comparison (v2 PatchCore vs. prior v1 synthetic-rectangle models)
 
